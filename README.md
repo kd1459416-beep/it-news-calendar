@@ -1,6 +1,15 @@
-# ITニュースカレンダー（試作版）
+# ITニュースカレンダー
 
 IT系ニュースサイトのRSSから「タイトル・URL・日付・配信元」だけを集めて、月/週カレンダーで見られるようにするツールです。
+
+![ニュースのカレンダー画面（官公庁の記事のみ表示）](docs/screenshot-news.png)
+
+ニュース画面（配信元を官公庁だけにした状態）。記事タイトルの出典：デジタル庁ウェブサイト（https://www.digital.go.jp/news）、総務省ホームページ（https://www.soumu.go.jp/）。公共データ利用規約（第1.0版）に基づき掲載しています。
+
+![技術ブログのカレンダー画面](docs/screenshot-blog.png)
+
+技術ブログ画面。記事タイトルと配信元は、説明用に作った見本データです。
+
 
 ## 使い方（Mac）
 1. このフォルダ（`fetch.py` `feeds.json` `index.html`）を好きな場所に置く
@@ -20,6 +29,23 @@ bash schedule_off.sh   # 自動実行を止める
 - 実行ログは `data/fetch.log` に残ります
 - Macがスリープ中だった分は、起きたときに実行されます
 - 同じフィードには60分以内に再アクセスしないよう制限しています（手動で今すぐ取りたいときは `python3 fetch.py --force`）
+
+## 外からURLで見る（パスワード付き）
+GitHub Actions が3時間ごとに記事を集め、パスワード付きのサイト（Cloudflare Pages）に公開し直します。Macの電源が切れていても更新されます。
+- 記事データはGitHubには保存せず、サイト側に置いています（前回の分をサイトから取ってきて、新しい記事を足して公開し直す）
+- サイト全体に `functions/_middleware.js` でパスワードをかけ、検索エンジンにも載らないようにしています
+- 必要なGitHubのSecrets：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`SITE_USER`、`SITE_PASSWORD`
+- 初回だけ、GitHubの Actions → update-site → Run workflow で「first_run」にチェックを入れて実行します
+
+### 自分用に使いたい人へ
+このリポジトリをフォーク（自分のアカウントにコピー）すれば、同じ仕組みを自分専用で動かせます。記事は各自が自分のために集める形になるので、他の人とデータを共有することはありません。
+1. このリポジトリをフォークする
+2. Cloudflareの無料アカウントを作り、アカウントIDとAPIトークン（権限：Cloudflare Pages の Edit）を用意する
+3. フォークしたリポジトリの Settings → Secrets and variables → Actions で
+   - Secrets：`CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`、`SITE_USER`、`SITE_PASSWORD`
+   - Variables：`PAGES_PROJECT`（ほかの人と重ならない名前。例：`it-news-cal-好きな英数字`）
+4. Actions タブでワークフローを有効にし、update-site を「first_run」にチェックして実行する
+5. `https://<PAGES_PROJECT>.pages.dev` を開く
 
 ## 配信元を増やす / 減らす
 `feeds.json` に `{"name": "表示名", "url": "RSSのURL", "color": "#色"}` を追加・削除するだけです。

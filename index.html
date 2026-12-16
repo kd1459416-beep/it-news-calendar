@@ -36,6 +36,7 @@
   a:hover { text-decoration-thickness: .15em; }
   button { font: inherit; color: inherit; }
   :focus-visible { outline: .25rem solid var(--text); outline-offset: .125rem; box-shadow: 0 0 0 .5rem var(--focus); }
+  [hidden] { display: none !important; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   .skip { position: absolute; left: .5rem; top: -4rem; background: var(--card); padding: .5rem 1rem; border: 2px solid var(--primary); z-index: 10; }
@@ -113,7 +114,11 @@
   .summary { background: var(--card); border: 1px solid var(--line-light); border-radius: .5rem; padding: .75rem 1rem; margin-bottom: .75rem; }
   .summary h3 { font-size: 1rem; margin: 0 0 .25rem; }
   .summary p { margin: .125rem 0; }
-  .bars { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .25rem 1.25rem; }
+  .picks { margin: .25rem 0 0; padding-left: 1.5rem; }
+  .picks li { padding: .125rem 0; }
+  .more { margin-top: .25rem; }
+  .more summary { min-height: 2.25rem; font-size: .875rem; }
+  .bars { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: .25rem 2rem; }
   .bars li { display: grid; grid-template-columns: 7.5rem 1fr 3.5rem; gap: .5rem; align-items: center; font-size: .875rem; }
   .bars .bar { height: .625rem; background: var(--primary); border-radius: .25rem; }
   .bars .n { text-align: right; color: var(--muted); }
@@ -510,11 +515,28 @@ function renderSummary(days, start, n) {
     const l = days[key(d)] || [];
     items.push(...l); perDay.push([d, l.length]);
   }
-  const what = page === "news" ? "ニュース" : "技術ブログ";
-  $("sum-title").textContent = `${view === "month" ? "今月" : "この週"}のまとめ（${what}）`;
+  const period = view === "month" ? "今月" : "この週";
+  $("sum-title").textContent = page === "news" ? `${period}の大きなニュース` : `${period}の人気記事`;
   if (!items.length || !perDay.length) { $("sum-body").innerHTML = `<p>この期間の記事はまだありません。</p>`; return; }
+
+  // 主役：何が起きたかが分かる記事のリスト
+  //  ニュース＝複数のサイトが報じた記事（報じたサイトが多い順）、技術ブログ＝人気順
+  const ext = `<span class="ext" aria-hidden="true">↗</span><span class="sr-only">（外部サイト・新しいタブで開きます）</span>`;
+  const md = a => `${+a.date.slice(5, 7)}/${+a.date.slice(8, 10)}`;
+  let picks, empty;
+  if (page === "news") {
+    const sites = a => 1 + (a.dups || []).filter(d => enabledSources.has(d.source)).length;
+    picks = items.filter(a => sites(a) > 1).sort((x, y) => sites(y) - sites(x) || y.date.localeCompare(x.date)).slice(0, 5)
+      .map(a => `<li><span class="meta" style="display:inline">${md(a)}</span> <a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}${ext}</a> <span class="tag">${sites(a)}サイトが報道</span></li>`);
+    empty = "この期間に、複数のサイトが同時に報じたニュースはまだありません。";
+  } else {
+    picks = items.filter(a => a.rank).sort((x, y) => x.rank - y.rank || y.date.localeCompare(x.date)).slice(0, 5)
+      .map(a => `<li><span class="meta" style="display:inline">${md(a)}</span> <a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}${ext}</a> <span class="meta" style="display:inline">${esc(a.source)}</span></li>`);
+    empty = "この期間の人気記事はまだありません。";
+  }
+
+  // 脇役：件数やテーマ別の内訳は「詳しく見る」を開いたときだけ
   const top = perDay.reduce((a, b) => b[1] > a[1] ? b : a);
-  const dupStories = page === "news" ? items.filter(a => (a.dups || []).length).length : 0;
   const counts = {};
   items.forEach(a => tagsOf(a).forEach(t => counts[t] = (counts[t] || 0) + 1));
   const themes = Object.keys(page === "news" ? NEWS_TAGS : BLOG_TAGS).map(t => [t, counts[t] || 0]).sort((a, b) => b[1] - a[1]);
@@ -522,11 +544,12 @@ function renderSummary(days, start, n) {
   const bySrc = {}; items.forEach(a => bySrc[a.source] = (bySrc[a.source] || 0) + 1);
   const srcTop = Object.entries(bySrc).sort((a, b) => b[1] - a[1]).slice(0, 3);
   $("sum-body").innerHTML =
-    `<p>合計 <strong>${items.length}件</strong>（1日平均 ${(items.length / perDay.length).toFixed(1)}件）。いちばん多かった日は ${top[0].getMonth() + 1}月${top[0].getDate()}日（${DOW[top[0].getDay()]}）の${top[1]}件です。` +
-    (dupStories ? `複数のサイトが報じた大きなニュースは${dupStories}件ありました。` : "") + `</p>` +
+    (picks.length ? `<ol class="picks">${picks.join("")}</ol>` : `<p>${empty}</p>`) +
+    `<details class="more"><summary>${period}の件数とテーマ別の内訳を見る（合計${items.length}件）</summary>` +
+    `<p>合計 <strong>${items.length}件</strong>（1日平均 ${(items.length / perDay.length).toFixed(1)}件）。いちばん多かった日は ${top[0].getMonth() + 1}月${top[0].getDate()}日（${DOW[top[0].getDay()]}）の${top[1]}件です。</p>` +
     `<p class="meta">配信元の上位：${srcTop.map(([s, c]) => `${esc(s)} ${c}件`).join("、")}</p>` +
     `<ul class="bars" aria-label="テーマ別の件数">` + themes.map(([t, c]) =>
-      `<li><span>${esc(t)}</span><span class="bar" style="width:${c / maxT * 100}%" aria-hidden="true"></span><span class="n">${c}件</span></li>`).join("") + `</ul>`;
+      `<li><span>${esc(t)}</span><span class="bar" style="width:${c / maxT * 100}%" aria-hidden="true"></span><span class="n">${c}件</span></li>`).join("") + `</ul></details>`;
 }
 
 // 技術ブログ：選んだ日を含む週（日〜土）の人気トップ5
@@ -562,7 +585,8 @@ function newsBit(n, max) {
     : `${n}件。のんびりした日だったみたい。`;
 }
 function blogBit(n) {
-  const pick = pageArticles().filter(a => a.rank === 1).sort((x, y) => y.date.localeCompare(x.date))[0];
+  // 今いちばん人気（順位の数字がいちばん小さく、同じなら新しい記事）
+  const pick = pageArticles().filter(a => a.rank).sort((x, y) => x.rank - y.rank || y.date.localeCompare(x.date))[0];
   glow(pick ? 0.6 : 0, !!pick);
   $("bit-says").innerHTML = pick
     ? `今日のおすすめはこれ！<br><a href="${esc(pick.url)}" target="_blank" rel="noopener">${esc(pick.title)}<span class="ext" aria-hidden="true">↗</span><span class="sr-only">（外部サイト・新しいタブで開きます）</span></a><br><span class="meta">${esc(pick.source)}で今いちばん人気の記事だよ。</span>`

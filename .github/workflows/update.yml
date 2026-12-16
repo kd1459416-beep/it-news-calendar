@@ -1,0 +1,63 @@
+# 3時間ごとに記事を集めて、パスワード付きのサイト（Cloudflare Pages）に公開し直す
+name: update-site
+
+on:
+  schedule:
+    - cron: "15 */3 * * *"   # 3時間ごと（UTC）
+  workflow_dispatch:          # GitHubの画面から手動でも実行できる
+    inputs:
+      first_run:
+        description: "初回（まだサイトがない）ときだけ true にする"
+        type: boolean
+        default: false
+
+concurrency: update-site
+
+env:
+  # Cloudflare Pages のプロジェクト名（URLは https://<この名前>.pages.dev）
+  # 自分用にコピー（フォーク）した人は、GitHubの Settings → Variables に PAGES_PROJECT を作って、ほかの人と重ならない名前にしてください
+  PROJECT: ${{ vars.PAGES_PROJECT || 'it-news-cal-7f3k' }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 前回までに集めた記事をサイトから取ってくる（記事データはGitHubには保存しない）
+      - name: 前回までの記事を取得
+        env:
+          SITE_USER: ${{ secrets.SITE_USER }}
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          mkdir -p data
+          code=$(curl -s -o data/articles.json -w '%{http_code}' -u "$SITE_USER:$SITE_PASSWORD" "https://$PROJECT.pages.dev/data/articles.json" || echo 000)
+          if [ "$code" = "200" ]; then
+            python3 -c "import json; d = json.load(open('data/articles.json')); assert isinstance(d, list)" || { echo "前回のデータが壊れているので中止します"; exit 1; }
+            echo "前回のデータを引き継ぎます"
+          elif [ "${{ inputs.first_run }}" = "true" ]; then
+            echo "初回なので空の状態から始めます"; rm -f data/articles.json
+          else
+            echo "前回のデータを取得できませんでした（HTTP $code）。データが消えないように中止します"; exit 1
+          fi
+
+      - name: 記事を集める
+        run: python3 fetch.py --force
+
+      - name: 公開用フォルダを作る
+        run: |
+          mkdir -p site/data
+          cp index.html data.js site/
+          cp data/articles.json site/data/
+
+      - name: Cloudflare Pages に公開
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SITE_USER: ${{ secrets.SITE_USER }}
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          npx --yes wrangler@4 pages project create "$PROJECT" --production-branch=main >/dev/null 2>&1 || true
+          echo "$SITE_USER" | npx --yes wrangler@4 pages secret put SITE_USER --project-name="$PROJECT"
+          echo "$SITE_PASSWORD" | npx --yes wrangler@4 pages secret put SITE_PASSWORD --project-name="$PROJECT"
+          npx --yes wrangler@4 pages deploy site --project-name="$PROJECT" --branch=main --commit-dirty=true
