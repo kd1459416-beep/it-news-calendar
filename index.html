@@ -101,7 +101,31 @@
   .mini span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .week .mini span:last-child { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
   .mini .dot { width: .5rem; height: .5rem; }
-  @media (max-width: 40em) { .cal td { height: 4.5rem; } .mini { display: none; } .week .mini { display: flex; } }
+  /* 絞り込み：PCでは常に表示、スマホでは折りたたみ */
+  .filter-summary { display: none; }
+  .sp-only { display: none; }
+  #calwrap { display: flex; flex-direction: column; }
+
+  /* スマホ（幅40em以下）：マスは「日付・件数・量のバー」だけにして、読みやすくする */
+  @media (max-width: 40em) {
+    .toolbar, header { padding-left: .75rem; padding-right: .75rem; }
+    main { padding: 0 .5rem 1rem; }
+    .period { min-width: 0; font-size: 1.125rem; margin: 0; }
+    .filter-box { margin: 0 .75rem .75rem; border: 1px solid var(--line-light); border-radius: .5rem; background: var(--card); }
+    .filter-summary { display: flex; padding: 0 1rem; font-weight: 700; }
+    .filter-box .filters { margin: 0; border: 0; }
+    .cal th { font-size: .75rem; }
+    .cal td { height: 4.25rem; }
+    .day { padding: .25rem; }
+    .num { flex-direction: column; align-items: flex-start; gap: 0; }
+    .count { font-size: .6875rem; line-height: 1.2; }
+    .today-mark { display: none; }
+    .pc-only { display: none; } .sp-only { display: inline; }
+    .mini { display: none; }
+    .week .cal td { height: auto; }
+    .week .mini { display: flex; }
+    #calwrap .summary { order: 2; margin: .75rem 0 0; }   /* 大きなニュースはカレンダーの下へ */
+  }
 
   aside { background: var(--card); border: 1px solid var(--line-light); border-radius: .5rem; padding: 1rem; }
   @media (min-width: 64.01em) { aside { position: sticky; top: .75rem; max-height: calc(100vh - 1.5rem); overflow: auto; } }
@@ -172,6 +196,8 @@
   </div>
 </div>
 
+<details class="filter-box" id="filter-box" open>
+<summary class="filter-summary">絞り込み（ジャンル・テーマ・キーワード）</summary>
 <fieldset class="filters">
   <legend id="filters-legend">絞り込み</legend>
   <div class="checks" id="genres"></div>
@@ -184,6 +210,7 @@
   <p class="hint" id="q-hint">入力した言葉がタイトルに入っている記事だけを表示します。保存すると「マイジャンル」ボタンとして次回も使えます（このブラウザに保存）。</p>
   <details><summary>配信元を細かく選ぶ</summary><div class="checks" id="sources"></div></details>
 </fieldset>
+</details>
 
 <main id="main" tabindex="-1">
   <section aria-labelledby="period" id="calwrap">
@@ -199,7 +226,7 @@
       </tr></thead>
       <tbody id="cal-body"></tbody>
     </table>
-    <p class="meta">日付を選ぶと、その日の記事が一覧に出ます。矢印キーで日付を移動できます。</p>
+    <p class="meta"><span class="pc-only">日付を選ぶと、その日の記事が一覧に出ます。矢印キーで日付を移動できます。</span><span class="sp-only">日付をタップすると、下にその日の記事一覧が出ます。</span></p>
   </section>
 
   <aside aria-labelledby="day-title">
@@ -462,7 +489,14 @@ function render(focusSelected = false) {
   }
   $("cal-body").innerHTML = html;
   $("cal-body").querySelectorAll(".day").forEach(b => {
-    b.onclick = () => { selected = b.dataset.k; render(true); };
+    b.onclick = () => {
+      selected = b.dataset.k; render(true);
+      // スマホでは記事一覧がカレンダーの下にあるので、そこまでスクロールする
+      if (matchMedia("(max-width: 64em)").matches) {
+        const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+        $("day-title").scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+      }
+    };
     b.onkeydown = onDayKey;
   });
   // 選択中の日が表示範囲にないときは、最初の日をTabで選べるようにする
@@ -642,6 +676,8 @@ $("updated").textContent = window.UPDATED_AT
   ? `最終取得：${jpDate(new Date(window.UPDATED_AT))} ${window.UPDATED_AT.slice(11, 16)}`
   : "まだ記事を取得していません";
 
+// スマホでは絞り込みを最初は閉じておく
+if (matchMedia("(max-width: 40em)").matches) $("filter-box").open = false;
 renderFilters();
 render();
 </script>
