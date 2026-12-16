@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ITニュースカレンダー</title>
+<style>
+  :root { --bg:#f8f9fa; --card:#fff; --line:#dee2e6; --text:#212529; --muted:#868e96; --accent:#1c7ed6; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:14px 20px; background:var(--card); border-bottom:1px solid var(--line); }
+  h1 { font-size:18px; margin:0 12px 0 0; }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:6px; padding:5px 12px; cursor:pointer; }
+  button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  #label { font-weight:600; min-width:150px; text-align:center; }
+  #updated { margin-left:auto; color:var(--muted); font-size:12px; }
+  #sources { display:flex; flex-wrap:wrap; gap:10px; padding:10px 20px; font-size:13px; }
+  #sources label { display:flex; gap:4px; align-items:center; cursor:pointer; }
+  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 380px; gap:16px; padding:0 20px 20px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .cal { display:grid; grid-template-columns: repeat(7, 1fr); background:var(--line); gap:1px; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .dow { background:#f1f3f5; text-align:center; font-size:12px; padding:6px 0; color:var(--muted); }
+  .day { background:var(--card); min-height:96px; padding:6px; cursor:pointer; overflow:hidden; }
+  .week .day { min-height:420px; }
+  .day:hover { background:#f1f8ff; }
+  .day.other { background:#fafafa; color:#ced4da; }
+  .day.sel { outline:2px solid var(--accent); outline-offset:-2px; }
+  .num { font-size:13px; font-weight:600; display:flex; justify-content:space-between; }
+  .day.today .num span:first-child { background:var(--accent); color:#fff; border-radius:10px; padding:0 6px; }
+  .count { font-size:11px; color:var(--muted); font-weight:400; }
+  .heat { height:4px; border-radius:2px; background:var(--accent); margin:4px 0; }
+  .mini { font-size:11px; line-height:1.35; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .week .mini { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .mini .dot { width:6px; height:6px; margin-right:3px; }
+  aside { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; max-height:calc(100vh - 140px); overflow:auto; position:sticky; top:10px; }
+  aside h2 { font-size:15px; margin:0 0 10px; }
+  aside ul { list-style:none; margin:0; padding:0; }
+  aside li { padding:8px 0; border-bottom:1px solid #f1f3f5; font-size:14px; }
+  aside a { color:var(--text); text-decoration:none; }
+  aside a:hover { color:var(--accent); text-decoration:underline; }
+  .meta { font-size:11px; color:var(--muted); margin-top:2px; }
+  .empty { color:var(--muted); font-size:14px; }
+  #bit { display:flex; align-items:center; gap:12px; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+  #bit svg { width:84px; height:96px; flex:none; transition: filter .4s; animation: bob 2.4s ease-in-out infinite; }
+  #bit .glow { transition: opacity .4s; }
+  #bit text { font-family: Menlo, monospace; font-size:7px; fill:#fff; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  @keyframes blink { 0%,92%,100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+  #bit .eye { transform-box: fill-box; transform-origin:center; animation: blink 4s infinite; }
+  .bubble { position:relative; background:#f1f3f5; border-radius:10px; padding:8px 10px; font-size:13px; line-height:1.5; }
+  .bubble::before { content:""; position:absolute; left:-6px; top:16px; border:6px solid transparent; border-left:0; border-right-color:#f1f3f5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📅 ITニュースカレンダー</h1>
+  <button id="prev">◀</button><span id="label"></span><button id="next">▶</button>
+  <button id="today">今日</button>
+  <button id="vMonth" class="on">月</button><button id="vWeek">週</button>
+  <span id="updated"></span>
+</header>
+<div id="sources"></div>
+<main>
+  <div id="cal" class="cal"></div>
+  <aside>
+    <div id="bit">
+      <svg viewBox="0 0 84 96" aria-label="ビットくん">
+        <circle class="glow" cx="42" cy="52" r="40" fill="#ffd43b" opacity="0"/>
+        <line x1="42" y1="6" x2="42" y2="16" stroke="#495057" stroke-width="2"/>
+        <circle id="bitLamp" cx="42" cy="6" r="4" fill="#ffd43b"/>
+        <rect x="18" y="16" width="48" height="34" rx="9" fill="#1c7ed6"/>
+        <rect x="24" y="22" width="36" height="20" rx="5" fill="#0b2e4f"/>
+        <rect class="eye" x="31" y="27" width="6" height="9" rx="2" fill="#8ce99a"/>
+        <rect class="eye" x="47" y="27" width="6" height="9" rx="2" fill="#8ce99a"/>
+        <rect x="22" y="53" width="40" height="30" rx="6" fill="#1971c2"/>
+        <text x="27" y="62">0101</text><text x="27" y="70">1100</text><text x="27" y="78">0011</text>
+        <rect x="10" y="58" width="9" height="16" rx="4" fill="#1c7ed6"/>
+        <rect x="65" y="58" width="9" height="16" rx="4" fill="#1c7ed6"/>
+        <rect x="27" y="84" width="10" height="8" rx="3" fill="#495057"/>
+        <rect x="47" y="84" width="10" height="8" rx="3" fill="#495057"/>
+      </svg>
+      <div class="bubble" id="bitSays"></div>
+    </div>
+    <h2 id="dayTitle"></h2><ul id="list"></ul></aside>
+</main>
+<script src="data.js"></script>
+<script>
+const ARTICLES = window.ARTICLES || [];
+const COLORS = window.SOURCE_COLORS || {};
+const DOW = ["日","月","火","水","木","金","土"];
+const pad = n => String(n).padStart(2, "0");
+const key = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+let view = "month", cursor = new Date(), selected = key(new Date());
+const enabled = new Set(Object.keys(COLORS));
+ARTICLES.forEach(a => { if (!(a.source in COLORS)) { COLORS[a.source] = "#868e96"; enabled.add(a.source); } });
+
+function byDay() {
+  const m = {};
+  for (const a of ARTICLES) {
+    if (!enabled.has(a.source)) continue;
+    (m[a.date.slice(0, 10)] ||= []).push(a);
+  }
+  return m;
+}
+
+function renderSources() {
+  const box = document.getElementById("sources");
+  box.innerHTML = Object.entries(COLORS).map(([s, c]) =>
+    `<label><input type="checkbox" data-s="${esc(s)}" ${enabled.has(s) ? "checked" : ""}>
+     <span class="dot" style="background:${c}"></span>${esc(s)}</label>`).join("");
+  box.querySelectorAll("input").forEach(i => i.onchange = () => {
+    i.checked ? enabled.add(i.dataset.s) : enabled.delete(i.dataset.s); render();
+  });
+}
+
+function render() {
+  const days = byDay();
+  const cal = document.getElementById("cal");
+  cal.className = "cal " + view;
+  let start, n;
+  if (view === "month") {
+    const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+    start = new Date(first); start.setDate(1 - first.getDay());
+    n = 42;
+    document.getElementById("label").textContent = `${cursor.getFullYear()}年${cursor.getMonth()+1}月`;
+  } else {
+    start = new Date(cursor); start.setDate(cursor.getDate() - cursor.getDay());
+    n = 7;
+    const end = new Date(start); end.setDate(start.getDate() + 6);
+    document.getElementById("label").textContent = `${start.getMonth()+1}/${start.getDate()} 〜 ${end.getMonth()+1}/${end.getDate()}`;
+  }
+  const max = Math.max(1, ...Object.values(days).map(v => v.length));
+  const today = key(new Date());
+  let html = DOW.map(d => `<div class="dow">${d}</div>`).join("");
+  for (let i = 0; i < n; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const k = key(d), list = days[k] || [];
+    const other = view === "month" && d.getMonth() !== cursor.getMonth();
+    const shown = list.slice(0, view === "month" ? 3 : 12);
+    html += `<div class="day ${other ? "other" : ""} ${k === today ? "today" : ""} ${k === selected ? "sel" : ""}" data-k="${k}">
+      <div class="num"><span>${d.getDate()}</span><span class="count">${list.length ? list.length + "件" : ""}</span></div>
+      ${list.length ? `<div class="heat" style="width:${Math.max(8, list.length / max * 100)}%;opacity:${0.25 + 0.75 * list.length / max}"></div>` : ""}
+      ${shown.map(a => `<div class="mini"><span class="dot" style="background:${COLORS[a.source]}"></span>${esc(a.title)}</div>`).join("")}
+    </div>`;
+  }
+  cal.innerHTML = html;
+  cal.querySelectorAll(".day").forEach(el => el.onclick = () => { selected = el.dataset.k; render(); });
+  renderList(days, max);
+}
+
+function renderList(days, max) {
+  const [y, m, d] = selected.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  const list = days[selected] || [];
+  document.getElementById("dayTitle").textContent = `${m}月${d}日(${DOW[dt.getDay()]}) の記事 ${list.length}件`;
+  document.getElementById("list").innerHTML = list.length
+    ? list.map(a => `<li><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>
+        <div class="meta"><span class="dot" style="background:${COLORS[a.source]}"></span> ${esc(a.source)} · ${a.date.slice(11, 16)}</div></li>`).join("")
+    : `<li class="empty">この日の記事はありません。${ARTICLES.length ? "" : "まず python3 fetch.py を実行してください。"}</li>`;
+  updateBit(list.length, max);
+}
+
+function updateBit(n, max) {
+  const level = n ? Math.min(1, n / max) : 0;   // 0〜1：その月で一番多い日を1とする
+  const svg = document.querySelector("#bit svg");
+  svg.querySelector(".glow").setAttribute("opacity", (level * 0.55).toFixed(2));
+  svg.style.filter = n ? `drop-shadow(0 0 ${4 + level * 14}px rgba(255,212,59,${0.3 + level * 0.6}))` : "grayscale(.6)";
+  document.getElementById("bitLamp").setAttribute("fill", n ? "#ffd43b" : "#adb5bd");
+  const say = !ARTICLES.length ? "まだデータがないよ…。fetch.py を動かしてね！"
+    : n === 0 ? "この日はニュースなし。省エネモード中…zzz"
+    : level >= 0.8 ? `${n}件！ビッグニュースの日かも。ピカピカ全開だよ！`
+    : level >= 0.4 ? `${n}件あるよ。けっこうにぎやかな日だね！`
+    : `${n}件。のんびりした日だったみたい。`;
+  document.getElementById("bitSays").textContent = say;
+}
+
+function move(step) {
+  if (view === "month") cursor = new Date(cursor.getFullYear(), cursor.getMonth() + step, 1);
+  else cursor.setDate(cursor.getDate() + 7 * step);
+  render();
+}
+document.getElementById("prev").onclick = () => move(-1);
+document.getElementById("next").onclick = () => move(1);
+document.getElementById("today").onclick = () => { cursor = new Date(); selected = key(cursor); render(); };
+function setView(v) {
+  view = v;
+  document.getElementById("vMonth").classList.toggle("on", v === "month");
+  document.getElementById("vWeek").classList.toggle("on", v === "week");
+  const [y, m, d] = selected.split("-").map(Number); cursor = new Date(y, m - 1, d);
+  render();
+}
+document.getElementById("vMonth").onclick = () => setView("month");
+document.getElementById("vWeek").onclick = () => setView("week");
+document.getElementById("updated").textContent = window.UPDATED_AT ? `最終取得: ${window.UPDATED_AT.replace("T", " ").slice(0, 16)}` : "未取得";
+renderSources();
+render();
+</script>
+</body>
+</html>

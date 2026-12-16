@@ -1,0 +1,7 @@
+[
+  {"name": "ITmedia NEWS",   "url": "https://rss.itmedia.co.jp/rss/2.0/news_bursts.xml",                   "color": "#d9480f"},
+  {"name": "Publickey",      "url": "https://www.publickey1.jp/atom.xml",                                  "color": "#1c7ed6"},
+  {"name": "INTERNET Watch", "url": "https://internet.watch.impress.co.jp/data/rss/1.0/iw/feed.rdf",       "color": "#c2255c"},
+  {"name": "CNET Japan",     "url": "https://japan.cnet.com/rss/index.rdf",                                "color": "#7048e8"},
+  {"name": "TechCrunch",     "url": "https://techcrunch.com/feed/",                                        "color": "#2f9e44"}
+]
