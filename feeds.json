@@ -1,7 +1,13 @@
 [
-  {"name": "ITmedia NEWS",   "url": "https://rss.itmedia.co.jp/rss/2.0/news_bursts.xml",                   "color": "#d9480f"},
-  {"name": "Publickey",      "url": "https://www.publickey1.jp/atom.xml",                                  "color": "#1c7ed6"},
-  {"name": "INTERNET Watch", "url": "https://internet.watch.impress.co.jp/data/rss/1.0/iw/feed.rdf",       "color": "#c2255c"},
-  {"name": "CNET Japan",     "url": "https://japan.cnet.com/rss/index.rdf",                                "color": "#7048e8"},
-  {"name": "TechCrunch",     "url": "https://techcrunch.com/feed/",                                        "color": "#2f9e44"}
+  {"name": "ITmedia NEWS",   "kind": "news", "genre": "国内ニュース", "url": "https://rss.itmedia.co.jp/rss/2.0/news_bursts.xml",             "color": "#C2410C"},
+  {"name": "Publickey",      "kind": "news", "genre": "国内ニュース", "url": "https://www.publickey1.jp/atom.xml",                            "color": "#0017C1"},
+  {"name": "INTERNET Watch", "kind": "news", "genre": "国内ニュース", "url": "https://internet.watch.impress.co.jp/data/rss/1.0/iw/feed.rdf", "color": "#BE185D"},
+  {"name": "CNET Japan",     "kind": "news", "genre": "国内ニュース", "url": "https://feeds.japan.cnet.com/rss/cnet/all.rdf",                          "color": "#6D28D9"},
+  {"name": "TechCrunch",     "kind": "news", "genre": "海外ニュース", "url": "https://techcrunch.com/feed/",                                  "color": "#15803D"},
+  {"name": "The Verge",      "kind": "news", "genre": "海外ニュース", "url": "https://www.theverge.com/rss/index.xml",                        "color": "#7E22CE"},
+  {"name": "デジタル庁",     "kind": "news", "genre": "官公庁",       "url": "https://www.digital.go.jp/rss/news.xml",                        "color": "#1D4ED8"},
+  {"name": "総務省",         "kind": "news", "genre": "官公庁",       "url": "https://www.soumu.go.jp/news.rdf",                              "color": "#0F766E"},
+  {"name": "IPA セキュリティ", "kind": "news", "genre": "官公庁",     "url": "https://www.ipa.go.jp/security/alert-rss.rdf",                  "color": "#B91C1C"},
+  {"name": "Zenn",           "kind": "blog", "genre": "技術ブログ",   "url": "https://zenn.dev/feed",                                         "color": "#0369A1"},
+  {"name": "Qiita",          "kind": "blog", "genre": "技術ブログ",   "url": "https://qiita.com/popular-items/feed",                          "color": "#3F7D0A"}
 ]

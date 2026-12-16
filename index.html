@@ -4,198 +4,621 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ITニュースカレンダー</title>
+<!--
+  デザイン方針（デジタル庁「ウェブサイトガイドライン」・環境省「ウェブサイト作成ガイドライン」を参考）
+  - 見出し・表・ボタンなど意味に合ったHTMLで組み、WAI-ARIAで状態（選択中など）を伝える
+  - 文字サイズは rem などの相対単位。ブラウザで200%に拡大しても崩れないレイアウト
+  - 文字と背景のコントラスト比は 4.5:1 以上
+  - キーボードだけで操作でき、フォーカス位置がはっきり見える
+  - スマホ〜PCまで1つのページで対応（レスポンシブ）
+  - 外部サイトへのリンクはその旨を表示
+  - 動きを減らす設定の人にはアニメーションを止める
+-->
 <style>
-  :root { --bg:#f8f9fa; --card:#fff; --line:#dee2e6; --text:#212529; --muted:#868e96; --accent:#1c7ed6; }
+  :root {
+    --primary: #0017C1;      /* 白背景でコントラスト比 約12:1 */
+    --primary-bg: #E8F1FE;
+    --text: #1A1A1A;
+    --muted: #595959;        /* 白背景で 約7:1 */
+    --line: #949494;
+    --line-light: #D8D8DB;
+    --bg: #F8F8FB;
+    --card: #FFFFFF;
+    --today: #FFF4C7;
+    --focus: #FFD43D;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; background:var(--bg); color:var(--text); }
-  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:14px 20px; background:var(--card); border-bottom:1px solid var(--line); }
-  h1 { font-size:18px; margin:0 12px 0 0; }
-  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:6px; padding:5px 12px; cursor:pointer; }
-  button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
-  #label { font-weight:600; min-width:150px; text-align:center; }
-  #updated { margin-left:auto; color:var(--muted); font-size:12px; }
-  #sources { display:flex; flex-wrap:wrap; gap:10px; padding:10px 20px; font-size:13px; }
-  #sources label { display:flex; gap:4px; align-items:center; cursor:pointer; }
-  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
-  main { display:grid; grid-template-columns: minmax(0,1fr) 380px; gap:16px; padding:0 20px 20px; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  .cal { display:grid; grid-template-columns: repeat(7, 1fr); background:var(--line); gap:1px; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
-  .dow { background:#f1f3f5; text-align:center; font-size:12px; padding:6px 0; color:var(--muted); }
-  .day { background:var(--card); min-height:96px; padding:6px; cursor:pointer; overflow:hidden; }
-  .week .day { min-height:420px; }
-  .day:hover { background:#f1f8ff; }
-  .day.other { background:#fafafa; color:#ced4da; }
-  .day.sel { outline:2px solid var(--accent); outline-offset:-2px; }
-  .num { font-size:13px; font-weight:600; display:flex; justify-content:space-between; }
-  .day.today .num span:first-child { background:var(--accent); color:#fff; border-radius:10px; padding:0 6px; }
-  .count { font-size:11px; color:var(--muted); font-weight:400; }
-  .heat { height:4px; border-radius:2px; background:var(--accent); margin:4px 0; }
-  .mini { font-size:11px; line-height:1.35; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .week .mini { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-  .mini .dot { width:6px; height:6px; margin-right:3px; }
-  aside { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; max-height:calc(100vh - 140px); overflow:auto; position:sticky; top:10px; }
-  aside h2 { font-size:15px; margin:0 0 10px; }
-  aside ul { list-style:none; margin:0; padding:0; }
-  aside li { padding:8px 0; border-bottom:1px solid #f1f3f5; font-size:14px; }
-  aside a { color:var(--text); text-decoration:none; }
-  aside a:hover { color:var(--accent); text-decoration:underline; }
-  .meta { font-size:11px; color:var(--muted); margin-top:2px; }
-  .empty { color:var(--muted); font-size:14px; }
-  #bit { display:flex; align-items:center; gap:12px; margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--line); }
-  #bit svg { width:84px; height:96px; flex:none; transition: filter .4s; animation: bob 2.4s ease-in-out infinite; }
+  html { font-size: 100%; }
+  body { margin: 0; font-family: "Noto Sans JP", -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+         font-size: 1rem; line-height: 1.7; color: var(--text); background: var(--bg); }
+  h1, h2, h3 { line-height: 1.4; }
+  a { color: var(--primary); text-underline-offset: .2em; }
+  a:hover { text-decoration-thickness: .15em; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: .25rem solid var(--text); outline-offset: .125rem; box-shadow: 0 0 0 .5rem var(--focus); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .skip { position: absolute; left: .5rem; top: -4rem; background: var(--card); padding: .5rem 1rem; border: 2px solid var(--primary); z-index: 10; }
+  .skip:focus { top: .5rem; }
+  .noscript { background: #FDEEEE; border: 2px solid #B91C1C; padding: 1rem; margin: 1rem; }
+
+  header { background: var(--card); border-bottom: 1px solid var(--line-light); padding: .75rem 1.25rem 0; }
+  .head-row { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center; }
+  h1 { font-size: 1.375rem; margin: 0; }
+  .updated { margin: 0 0 0 auto; color: var(--muted); font-size: .875rem; }
+
+  .tabs { display: flex; gap: .25rem; margin-top: .5rem; }
+  .tab { border: 0; background: none; padding: .5rem 1rem; font-size: 1rem; font-weight: 700; color: var(--muted);
+         border-bottom: .25rem solid transparent; cursor: pointer; min-height: 2.75rem; }
+  .tab[aria-selected="true"] { color: var(--primary); border-bottom-color: var(--primary); }
+
+  .btn { border: 1px solid var(--line); background: var(--card); border-radius: .375rem; padding: .375rem .875rem;
+         min-height: 2.75rem; min-width: 2.75rem; cursor: pointer; }
+  .btn:hover { background: var(--primary-bg); }
+  .btn[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .75rem 1.25rem; }
+  .period { font-size: 1.25rem; margin: 0 .5rem; min-width: 10em; text-align: center; }
+  .spacer { flex: 1; }
+
+  .filters { margin: 0 1.25rem .75rem; padding: .5rem 1rem; border: 1px solid var(--line-light); border-radius: .5rem; background: var(--card); }
+  .filters legend { font-weight: 700; padding: 0 .25rem; }
+  .checks { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: center; }
+  .checks label { display: inline-flex; gap: .375rem; align-items: center; min-height: 2.75rem; cursor: pointer; }
+  .checks input { width: 1.25rem; height: 1.25rem; accent-color: var(--primary); }
+  #topics { gap: .5rem; margin-top: .25rem; }
+  .topic-label { font-weight: 700; margin-right: .25rem; }
+  .mine { display: inline-flex; }
+  .mine .btn:first-child { border-radius: .375rem 0 0 .375rem; }
+  .mine .del { border-radius: 0 .375rem .375rem 0; border-left: 0; padding: .375rem .5rem; }
+  .search { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .5rem; }
+  .search input { font: inherit; min-height: 2.75rem; padding: .25rem .75rem; border: 1px solid var(--line); border-radius: .375rem; width: 16rem; max-width: 100%; }
+  .hint { font-size: .8125rem; color: var(--muted); margin: .25rem 0 0; }
+  summary { cursor: pointer; color: var(--primary); min-height: 2.75rem; display: flex; align-items: center; }
+  .dot { display: inline-block; width: .75rem; height: .75rem; border-radius: 50%; flex: none; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.25rem; padding: 0 1.25rem 1.25rem; align-items: start; }
+  main:focus { outline: none; }
+  @media (max-width: 64em) { main { grid-template-columns: 1fr; } }
+
+  table.cal { width: 100%; table-layout: fixed; border-collapse: collapse; background: var(--card); }
+  .cal th { font-size: .875rem; font-weight: 700; padding: .375rem 0; background: #F1F1F4; border: 1px solid var(--line-light); }
+  .cal th.sun { color: #B91C1C; } .cal th.sat { color: var(--primary); }
+  .cal td { border: 1px solid var(--line-light); padding: 0; vertical-align: top; height: 7rem; }
+  .week .cal td { height: 26rem; }
+  /* 日付はどのマスでも左上に固定（ボタンの中身が縦中央に寄らないよう flex で上詰め） */
+  .day { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; width: 100%; height: 100%; text-align: left; background: none; border: 0; padding: .375rem; cursor: pointer; overflow: hidden; }
+  .day:hover { background: var(--primary-bg); }
+  .day.other { background: #F4F4F6; color: var(--muted); }
+  .day.today { background: var(--today); }
+  .day[aria-pressed="true"] { box-shadow: inset 0 0 0 .1875rem var(--primary); }
+  .num { flex: none; display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; }
+  .count { font-size: .8125rem; color: var(--muted); font-weight: 400; }
+  .today-mark { font-size: .75rem; background: var(--text); color: #fff; border-radius: .25rem; padding: 0 .25rem; margin-left: .25rem; }
+  .heat { flex: none; display: block; height: .3125rem; border-radius: .25rem; background: var(--primary); margin: .25rem 0; }
+  .mini { flex: none; font-size: .75rem; line-height: 1.4; margin-top: .25rem; display: flex; gap: .25rem; align-items: baseline; }
+  .mini span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .week .mini span:last-child { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  .mini .dot { width: .5rem; height: .5rem; }
+  @media (max-width: 40em) { .cal td { height: 4.5rem; } .mini { display: none; } .week .mini { display: flex; } }
+
+  aside { background: var(--card); border: 1px solid var(--line-light); border-radius: .5rem; padding: 1rem; }
+  @media (min-width: 64.01em) { aside { position: sticky; top: .75rem; max-height: calc(100vh - 1.5rem); overflow: auto; } }
+  aside h2 { font-size: 1.125rem; margin: 0 0 .5rem; }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list li { padding: .625rem 0; border-bottom: 1px solid var(--line-light); }
+  .meta { font-size: .8125rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: center; margin: .125rem 0 0; }
+  .rank { font-weight: 700; color: #9A3412; margin-right: .25rem; }
+  .tag { background: var(--primary-bg); color: var(--primary); border-radius: .25rem; padding: 0 .375rem; font-size: .75rem; }
+  .summary { background: var(--card); border: 1px solid var(--line-light); border-radius: .5rem; padding: .75rem 1rem; margin-bottom: .75rem; }
+  .summary h3 { font-size: 1rem; margin: 0 0 .25rem; }
+  .summary p { margin: .125rem 0; }
+  .bars { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .25rem 1.25rem; }
+  .bars li { display: grid; grid-template-columns: 7.5rem 1fr 3.5rem; gap: .5rem; align-items: center; font-size: .875rem; }
+  .bars .bar { height: .625rem; background: var(--primary); border-radius: .25rem; }
+  .bars .n { text-align: right; color: var(--muted); }
+  .dups { margin-top: .25rem; font-size: .8125rem; }
+  .dups summary { min-height: 2rem; font-size: .8125rem; }
+  .dups ul { margin: .25rem 0 0; padding-left: 1.25rem; }
+  .weekly { margin: 1rem 0 0; padding: .75rem 0 0; border-top: 2px solid var(--line-light); }
+  .weekly h3 { font-size: 1rem; margin: 0 0 .25rem; }
+  .weekly ol { margin: 0; padding-left: 1.75rem; }
+  .weekly li { padding: .25rem 0; }
+  .ext { font-size: .8em; margin-left: .125rem; }
+
+  #bit { display: flex; gap: .75rem; align-items: center; padding-bottom: .75rem; margin-bottom: .75rem; border-bottom: 1px solid var(--line-light); }
+  #bit svg { width: 5rem; height: 5.75rem; flex: none; transition: filter .4s; animation: bob 2.4s ease-in-out infinite; }
   #bit .glow { transition: opacity .4s; }
-  #bit text { font-family: Menlo, monospace; font-size:7px; fill:#fff; }
-  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-  @keyframes blink { 0%,92%,100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
-  #bit .eye { transform-box: fill-box; transform-origin:center; animation: blink 4s infinite; }
-  .bubble { position:relative; background:#f1f3f5; border-radius:10px; padding:8px 10px; font-size:13px; line-height:1.5; }
-  .bubble::before { content:""; position:absolute; left:-6px; top:16px; border:6px solid transparent; border-left:0; border-right-color:#f1f3f5; }
+  #bit text { font-family: Menlo, monospace; font-size: 7px; fill: #fff; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.25rem); } }
+  @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+  #bit .eye { transform-box: fill-box; transform-origin: center; animation: blink 4s infinite; }
+  .bubble { position: relative; background: #F1F1F4; border-radius: .625rem; padding: .5rem .75rem; font-size: .875rem; margin: 0; }
+  .bubble::before { content: ""; position: absolute; left: -.375rem; top: 1rem; border: .375rem solid transparent; border-left: 0; border-right-color: #F1F1F4; }
+  @media (prefers-reduced-motion: reduce) { #bit svg, #bit .eye { animation: none; } * { transition: none !important; } }
+
+  footer { padding: 1rem 1.25rem 2rem; color: var(--muted); font-size: .8125rem; }
 </style>
 </head>
 <body>
+<a class="skip" href="#main">本文へ移動</a>
+<noscript><p class="noscript">このページはJavaScriptを使っています。ブラウザの設定でJavaScriptを有効にしてください。</p></noscript>
+
 <header>
-  <h1>📅 ITニュースカレンダー</h1>
-  <button id="prev">◀</button><span id="label"></span><button id="next">▶</button>
-  <button id="today">今日</button>
-  <button id="vMonth" class="on">月</button><button id="vWeek">週</button>
-  <span id="updated"></span>
+  <div class="head-row">
+    <h1>ITニュースカレンダー</h1>
+    <p class="updated" id="updated"></p>
+  </div>
+  <div class="tabs" role="tablist" aria-label="表示する記事の種類">
+    <button class="tab" role="tab" id="tab-news" aria-controls="main" aria-selected="true">ニュース</button>
+    <button class="tab" role="tab" id="tab-blog" aria-controls="main" aria-selected="false" tabindex="-1">技術ブログ</button>
+  </div>
 </header>
-<div id="sources"></div>
-<main>
-  <div id="cal" class="cal"></div>
-  <aside>
+
+<div class="toolbar">
+  <button class="btn" id="prev" aria-label="前の月へ">◀ 前へ</button>
+  <h2 class="period" id="period" aria-live="polite"></h2>
+  <button class="btn" id="next" aria-label="次の月へ">次へ ▶</button>
+  <button class="btn" id="today">今日</button>
+  <span class="spacer"></span>
+  <div role="group" aria-label="表示の切り替え">
+    <button class="btn" id="v-month" aria-pressed="true">月表示</button>
+    <button class="btn" id="v-week" aria-pressed="false">週表示</button>
+  </div>
+</div>
+
+<fieldset class="filters">
+  <legend id="filters-legend">絞り込み</legend>
+  <div class="checks" id="genres"></div>
+  <div class="checks" id="topics" role="group" aria-label="テーマ"></div>
+  <div class="search">
+    <label for="q">キーワード</label>
+    <input type="search" id="q" placeholder="例：生成AI、Rust、量子" aria-describedby="q-hint">
+    <button class="btn" id="save-q">マイジャンルに保存</button>
+  </div>
+  <p class="hint" id="q-hint">入力した言葉がタイトルに入っている記事だけを表示します。保存すると「マイジャンル」ボタンとして次回も使えます（このブラウザに保存）。</p>
+  <details><summary>配信元を細かく選ぶ</summary><div class="checks" id="sources"></div></details>
+</fieldset>
+
+<main id="main" tabindex="-1">
+  <section aria-labelledby="period" id="calwrap">
+    <section class="summary" aria-labelledby="sum-title">
+      <h3 id="sum-title"></h3>
+      <div id="sum-body"></div>
+    </section>
+    <table class="cal">
+      <caption class="sr-only" id="cal-caption"></caption>
+      <thead><tr>
+        <th scope="col" class="sun">日</th><th scope="col">月</th><th scope="col">火</th><th scope="col">水</th>
+        <th scope="col">木</th><th scope="col">金</th><th scope="col" class="sat">土</th>
+      </tr></thead>
+      <tbody id="cal-body"></tbody>
+    </table>
+    <p class="meta">日付を選ぶと、その日の記事が一覧に出ます。矢印キーで日付を移動できます。</p>
+  </section>
+
+  <aside aria-labelledby="day-title">
     <div id="bit">
-      <svg viewBox="0 0 84 96" aria-label="ビットくん">
-        <circle class="glow" cx="42" cy="52" r="40" fill="#ffd43b" opacity="0"/>
-        <line x1="42" y1="6" x2="42" y2="16" stroke="#495057" stroke-width="2"/>
-        <circle id="bitLamp" cx="42" cy="6" r="4" fill="#ffd43b"/>
-        <rect x="18" y="16" width="48" height="34" rx="9" fill="#1c7ed6"/>
-        <rect x="24" y="22" width="36" height="20" rx="5" fill="#0b2e4f"/>
-        <rect class="eye" x="31" y="27" width="6" height="9" rx="2" fill="#8ce99a"/>
-        <rect class="eye" x="47" y="27" width="6" height="9" rx="2" fill="#8ce99a"/>
-        <rect x="22" y="53" width="40" height="30" rx="6" fill="#1971c2"/>
+      <svg viewBox="0 0 84 96" role="img" aria-label="ビットくん（0と1でできたロボット）">
+        <circle class="glow" cx="42" cy="52" r="40" fill="#FFD43D" opacity="0"/>
+        <line x1="42" y1="6" x2="42" y2="16" stroke="#595959" stroke-width="2"/>
+        <circle id="bit-lamp" cx="42" cy="6" r="4" fill="#FFD43D"/>
+        <rect x="18" y="16" width="48" height="34" rx="9" fill="#0017C1"/>
+        <rect x="24" y="22" width="36" height="20" rx="5" fill="#00084A"/>
+        <rect class="eye" x="31" y="27" width="6" height="9" rx="2" fill="#8CE99A"/>
+        <rect class="eye" x="47" y="27" width="6" height="9" rx="2" fill="#8CE99A"/>
+        <rect x="22" y="53" width="40" height="30" rx="6" fill="#0031D8"/>
         <text x="27" y="62">0101</text><text x="27" y="70">1100</text><text x="27" y="78">0011</text>
-        <rect x="10" y="58" width="9" height="16" rx="4" fill="#1c7ed6"/>
-        <rect x="65" y="58" width="9" height="16" rx="4" fill="#1c7ed6"/>
-        <rect x="27" y="84" width="10" height="8" rx="3" fill="#495057"/>
-        <rect x="47" y="84" width="10" height="8" rx="3" fill="#495057"/>
+        <rect x="10" y="58" width="9" height="16" rx="4" fill="#0017C1"/>
+        <rect x="65" y="58" width="9" height="16" rx="4" fill="#0017C1"/>
+        <rect x="27" y="84" width="10" height="8" rx="3" fill="#595959"/>
+        <rect x="47" y="84" width="10" height="8" rx="3" fill="#595959"/>
       </svg>
-      <div class="bubble" id="bitSays"></div>
+      <p class="bubble" id="bit-says" aria-live="polite"></p>
     </div>
-    <h2 id="dayTitle"></h2><ul id="list"></ul></aside>
+    <h2 id="day-title"></h2>
+    <ul class="list" id="list"></ul>
+    <section class="weekly" id="weekly" aria-labelledby="weekly-title" hidden>
+      <h3 id="weekly-title"></h3>
+      <p class="meta">各サイトの人気順をもとに、この週に投稿された記事の上位5件です。</p>
+      <ol id="weekly-list"></ol>
+    </section>
+  </aside>
 </main>
+
+<footer>
+  <p>記事のタイトルとリンクは各サイトが公開しているRSSから取得しています。記事の著作権は各配信元にあります。記事へのリンクはすべて外部サイトで、新しいタブで開きます。</p>
+</footer>
+
 <script src="data.js"></script>
 <script>
-const ARTICLES = window.ARTICLES || [];
-const COLORS = window.SOURCE_COLORS || {};
-const DOW = ["日","月","火","水","木","金","土"];
-const pad = n => String(n).padStart(2, "0");
-const key = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+"use strict";
+// ---------- データ ----------
+const ALL = window.ARTICLES || [];
+const META = Object.fromEntries((window.SOURCES || []).map(s => [s.name, s]));
+ALL.forEach(a => { if (!META[a.source]) META[a.source] = { name: a.source, color: "#595959", kind: a.kind || "news", genre: "その他" }; });
+const isBlog = a => (a.kind || META[a.source].kind) === "blog";
 
-let view = "month", cursor = new Date(), selected = key(new Date());
-const enabled = new Set(Object.keys(COLORS));
-ARTICLES.forEach(a => { if (!(a.source in COLORS)) { COLORS[a.source] = "#868e96"; enabled.add(a.source); } });
+const DOW = ["日", "月", "火", "水", "木", "金", "土"];
+const pad = n => String(n).padStart(2, "0");
+const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+const jpDate = d => `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日（${DOW[d.getDay()]}）`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const $ = id => document.getElementById(id);
+
+// テーマ（タイトルから自動判定。自由に追加・変更OK）
+// ニュース用：ニュースでよく出る話題に厳選（実データの件数をもとに選定）
+const NEWS_TAGS = {
+  "AI": /AI|LLM|GPT|Claude|Gemini|Copilot|生成|機械学習|エージェント/,
+  "セキュリティ": /セキュリティ|脆弱性|攻撃|不正アクセス|マルウェア|ランサム|サイバー|情報漏え?い|漏えい|フィッシング|ゼロデイ|CVE|[Ss]ecurity|[Vv]ulnerab|[Mm]alware|[Rr]ansomware|[Hh]ack|[Bb]reach/,
+  "企業・業界": /買収|決算|提携|資金調達|上場|リストラ|人員削減|[Ll]ays? off|[Aa]cquir|[Ff]unding|Apple|Google|Microsoft|Meta|Amazon|OpenAI|NVIDIA/,
+  "政策・行政": /政府|総務省|デジタル庁|大臣|規制|法案|法律|行政|マイナ|自治体|EU|[Rr]egulat|FTC|独禁/,
+  "クラウド": /AWS|Azure|GCP|Google Cloud|クラウド|SaaS|[Cc]loud/,
+  "通信": /5G|6G|通信|ドコモ|KDDI|ソフトバンク|楽天モバイル|Wi-Fi|光回線|衛星/,
+  "デバイス・半導体": /iPhone|iPad|Android|Pixel|Galaxy|スマホ|スマートフォン|Mac|Windows|PC|半導体|GPU|CPU|チップ|TSMC|Intel|AMD/,
+};
+// 技術ブログ用：開発の話題
+const BLOG_TAGS = {
+  "AI": /AI|LLM|GPT|Claude|Gemini|生成|機械学習|エージェント/,
+  "Python": /Python/i,
+  "Web": /JavaScript|TypeScript|React|Next\.js|Vue|Node|CSS|HTML/i,
+  "クラウド": /AWS|Azure|GCP|Google Cloud|クラウド/i,
+  "インフラ": /Docker|Kubernetes|Linux|Terraform|サーバー/i,
+  "セキュリティ": /セキュリティ|脆弱性|攻撃|不正アクセス|マルウェア|ランサム|サイバー|情報漏え?い|漏えい|フィッシング|ゼロデイ|CVE|[Ss]ecurity|[Vv]ulnerab|[Mm]alware|[Rr]ansomware|[Hh]ack|[Bb]reach/,
+  "モバイル": /iOS|Android|Swift|Flutter|Kotlin/i,
+  "Git": /Git/,
+  "DB": /SQL|データベース|Postgre|MySQL/i,
+  "キャリア": /転職|新卒|キャリア|勉強法|学習/i,
+};
+const rulesFor = a => isBlog(a) ? BLOG_TAGS : NEWS_TAGS;
+const tagsOf = a => {
+  const rules = rulesFor(a);
+  const t = Object.keys(rules).filter(k => rules[k].test(a.title));
+  if (isBlog(a)) t.push(...(a.tags || []));
+  if (/セキュリティ/.test(a.source)) t.push("セキュリティ");   // IPAなどセキュリティ専門の配信元は全部セキュリティ扱い
+  return [...new Set(t)];
+};
+
+// ---------- 同じニュースの重複をまとめる ----------
+// 別のサイトが同じ話題を報じた記事を、タイトルの似ている度合いで1つにまとめる。
+// 特徴＝英数字の単語（Gemini、NemesIIS など）＋日本語の2文字ずつの区切り。
+// 短いほうのタイトルの特徴のうち DUP_THRESHOLD 以上が共通（かつ3個以上）で、
+// 投稿日の差が1日以内なら「同じニュース」とみなす。最初に報じた記事を代表にする。
+// （実データで試して、取り違えが出なかった値に調整済み）
+const DUP_THRESHOLD = 0.5;
+const STOP = new Set("the and for with its now are has have from that this into after over new more about can your you their will out how why what get gets just best year price".split(" "));
+function features(title) {
+  const g = new Set(), s = title.replace(/【[^】]*】/g, "");
+  (s.match(/[A-Za-z0-9][A-Za-z0-9.+#-]*/g) || []).forEach(w => {
+    w = w.toLowerCase().replace(/\.+$/, "");
+    if (w.length >= 3 && !STOP.has(w)) g.add("w:" + w);
+  });
+  s.replace(/[A-Za-z0-9.+#\-\s、。,!?！？:：・「」『』（）()〜～"'’—–]/g, "|").split("|")
+    .forEach(seg => { for (let i = 0; i < seg.length - 1; i++) g.add(seg.slice(i, i + 2)); });
+  return g;
+}
+function similar(a, b) {
+  let n = 0; b._f.forEach(x => { if (a._f.has(x)) n++; });
+  return n >= 3 && n / Math.min(a._f.size, b._f.size) >= DUP_THRESHOLD;
+}
+(function groupDuplicates() {
+  const news = ALL.filter(a => !isBlog(a)).sort((x, y) => x.date.localeCompare(y.date));
+  news.forEach(a => { a._f = features(a.title); a.dups = []; });
+  for (let i = 0; i < news.length; i++) {
+    const a = news[i];
+    if (a.dupOf) continue;
+    for (let j = i + 1; j < news.length; j++) {
+      const b = news[j];
+      if (new Date(b.date) - new Date(a.date) > 864e5) break;   // 1日より後は比べない
+      if (b.dupOf || [a, ...a.dups].some(x => x.source === b.source)) continue;
+      if ([a, ...a.dups].some(x => similar(x, b))) { b.dupOf = a; a.dups.push(b); }
+    }
+  }
+  // 代表が英語の記事で、日本語の記事もあるなら、日本語の記事を代表にする
+  const ja = t => /[ぁ-んァ-ン一-龥]/.test(t);
+  news.filter(a => a.dups.length && !ja(a.title)).forEach(a => {
+    const b = a.dups.find(x => ja(x.title));
+    if (!b) return;
+    b.dups = [a, ...a.dups.filter(x => x !== b)]; b.dupOf = null;
+    b.dups.forEach(x => x.dupOf = b); a.dups = [];
+  });
+})();
+
+// ---------- 状態 ----------
+let page = "news", view = "month", cursor = new Date(), selected = key(new Date());
+let topic = null;      // 選んだテーマ：{ kind: "tag", v: "セキュリティ" } または { kind: "word", v: "生成AI" }
+let query = "";        // キーワード欄に入力中の言葉
+
+// マイジャンル（ブラウザの localStorage に保存）
+const MY_KEY = "itnews.myGenres";
+let myGenres = [];
+try { myGenres = JSON.parse(localStorage.getItem(MY_KEY)) || []; } catch (e) { myGenres = []; }
+const saveMy = () => { try { localStorage.setItem(MY_KEY, JSON.stringify(myGenres)); } catch (e) {} };
+
+const hasWord = (a, w) => a.title.toLowerCase().includes(w.toLowerCase());
+function matchesTopic(a) {
+  if (query && !hasWord(a, query)) return false;
+  if (!topic) return true;
+  return topic.kind === "tag" ? tagsOf(a).includes(topic.v) : hasWord(a, topic.v);
+}
+const enabledSources = new Set(Object.keys(META));
+
+const pageArticles = () => ALL.filter(a => isBlog(a) === (page === "blog"));
+const pageSources = () => Object.values(META).filter(s => (s.kind === "blog") === (page === "blog"));
 
 function byDay() {
   const m = {};
-  for (const a of ARTICLES) {
-    if (!enabled.has(a.source)) continue;
+  for (const a of pageArticles()) {
+    if (!enabledSources.has(a.source)) continue;
+    if (!matchesTopic(a)) continue;
+    if (a.dupOf && enabledSources.has(a.dupOf.source) && matchesTopic(a.dupOf)) continue;   // 代表の記事にまとめて表示
     (m[a.date.slice(0, 10)] ||= []).push(a);
   }
+  // ブログはその日の中で人気順に並べ、その日の順位（1位, 2位…）を振り直す
+  if (page === "blog") Object.values(m).forEach(l => {
+    l.sort((x, y) => (x.rank ?? 999) - (y.rank ?? 999) || y.date.localeCompare(x.date));
+    l.forEach((a, i) => a.dayRank = i + 1);
+  });
   return m;
 }
 
-function renderSources() {
-  const box = document.getElementById("sources");
-  box.innerHTML = Object.entries(COLORS).map(([s, c]) =>
-    `<label><input type="checkbox" data-s="${esc(s)}" ${enabled.has(s) ? "checked" : ""}>
-     <span class="dot" style="background:${c}"></span>${esc(s)}</label>`).join("");
-  box.querySelectorAll("input").forEach(i => i.onchange = () => {
-    i.checked ? enabled.add(i.dataset.s) : enabled.delete(i.dataset.s); render();
+// ---------- 絞り込み ----------
+function renderFilters() {
+  const srcs = pageSources();
+  $("filters-legend").textContent = "絞り込み";
+  $("genres").hidden = page !== "news";
+
+  if (page === "news") {
+    const genres = [...new Set(srcs.map(s => s.genre))];
+    $("genres").innerHTML = genres.map(g => {
+      const on = srcs.some(s => s.genre === g && enabledSources.has(s.name));
+      return `<label><input type="checkbox" data-genre="${esc(g)}" ${on ? "checked" : ""}> ${esc(g)}</label>`;
+    }).join("");
+    $("genres").querySelectorAll("input").forEach(i => i.onchange = () => {
+      srcs.filter(s => s.genre === i.dataset.genre).forEach(s => i.checked ? enabledSources.add(s.name) : enabledSources.delete(s.name));
+      renderFilters(); render();
+    });
+  }
+  renderTopics();
+
+  $("sources").innerHTML = srcs.map(s => `<label><input type="checkbox" data-s="${esc(s.name)}" ${enabledSources.has(s.name) ? "checked" : ""}>
+      <span class="dot" style="background:${s.color}" aria-hidden="true"></span>${esc(s.name)}（${esc(s.genre)}）</label>`).join("");
+  $("sources").querySelectorAll("input").forEach(i => i.onchange = () => {
+    i.checked ? enabledSources.add(i.dataset.s) : enabledSources.delete(i.dataset.s);
+    renderFilters(); render();
   });
 }
 
-function render() {
+// テーマのボタン：すべて／ページごとのテーマ（NEWS_TAGS / BLOG_TAGS）／マイジャンル
+function renderTopics() {
+  const counts = {};
+  pageArticles().forEach(a => tagsOf(a).forEach(t => counts[t] = (counts[t] || 0) + 1));
+  const tags = Object.keys(page === "news" ? NEWS_TAGS : BLOG_TAGS);   // ページごとに厳選したテーマを、いつも同じ順番で出す
+  const on = (k, v) => !!topic && topic.kind === k && topic.v === v;
+  const wordCount = w => pageArticles().filter(a => hasWord(a, w)).length;
+  $("topics").innerHTML = `<span class="topic-label">テーマ</span>` +
+    `<button class="btn" data-k="" aria-pressed="${!topic}">すべて</button>` +
+    tags.map(t => `<button class="btn" data-k="tag" data-v="${esc(t)}" aria-pressed="${on("tag", t)}">${esc(t)}（${counts[t] || 0}件）</button>`).join("") +
+    (myGenres.length ? `<span class="topic-label" style="margin-left:.75rem">マイジャンル</span>` : "") +
+    myGenres.map(w => `<span class="mine"><button class="btn" data-k="word" data-v="${esc(w)}" aria-pressed="${on("word", w)}">★ ${esc(w)}（${wordCount(w)}件）</button><button class="btn del" data-del="${esc(w)}" aria-label="マイジャンル「${esc(w)}」を削除">×</button></span>`).join("");
+  $("topics").querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+    topic = b.dataset.k ? { kind: b.dataset.k, v: b.dataset.v } : null;
+    renderTopics(); render();
+  });
+  $("topics").querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    const w = b.dataset.del;
+    myGenres = myGenres.filter(x => x !== w); saveMy();
+    if (topic && topic.kind === "word" && topic.v === w) topic = null;
+    renderTopics(); render();
+  });
+}
+
+// ---------- カレンダー ----------
+function render(focusSelected = false) {
   const days = byDay();
-  const cal = document.getElementById("cal");
-  cal.className = "cal " + view;
   let start, n;
   if (view === "month") {
     const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+    const last = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
     start = new Date(first); start.setDate(1 - first.getDay());
-    n = 42;
-    document.getElementById("label").textContent = `${cursor.getFullYear()}年${cursor.getMonth()+1}月`;
+    n = Math.ceil((first.getDay() + last.getDate()) / 7) * 7;
+    $("period").textContent = `${cursor.getFullYear()}年${cursor.getMonth() + 1}月`;
+    $("prev").setAttribute("aria-label", "前の月へ"); $("next").setAttribute("aria-label", "次の月へ");
   } else {
     start = new Date(cursor); start.setDate(cursor.getDate() - cursor.getDay());
     n = 7;
     const end = new Date(start); end.setDate(start.getDate() + 6);
-    document.getElementById("label").textContent = `${start.getMonth()+1}/${start.getDate()} 〜 ${end.getMonth()+1}/${end.getDate()}`;
+    $("period").textContent = `${start.getFullYear()}年${start.getMonth() + 1}月${start.getDate()}日〜${end.getMonth() + 1}月${end.getDate()}日`;
+    $("prev").setAttribute("aria-label", "前の週へ"); $("next").setAttribute("aria-label", "次の週へ");
   }
+  $("calwrap").className = view;
+  $("cal-caption").textContent = `${page === "news" ? "ニュース" : "技術ブログ"}のカレンダー ${$("period").textContent}`;
+
   const max = Math.max(1, ...Object.values(days).map(v => v.length));
-  const today = key(new Date());
-  let html = DOW.map(d => `<div class="dow">${d}</div>`).join("");
+  const todayKey = key(new Date());
+  let html = "";
   for (let i = 0; i < n; i++) {
+    if (i % 7 === 0) html += "<tr>";
     const d = new Date(start); d.setDate(start.getDate() + i);
     const k = key(d), list = days[k] || [];
     const other = view === "month" && d.getMonth() !== cursor.getMonth();
-    const shown = list.slice(0, view === "month" ? 3 : 12);
-    html += `<div class="day ${other ? "other" : ""} ${k === today ? "today" : ""} ${k === selected ? "sel" : ""}" data-k="${k}">
-      <div class="num"><span>${d.getDate()}</span><span class="count">${list.length ? list.length + "件" : ""}</span></div>
-      ${list.length ? `<div class="heat" style="width:${Math.max(8, list.length / max * 100)}%;opacity:${0.25 + 0.75 * list.length / max}"></div>` : ""}
-      ${shown.map(a => `<div class="mini"><span class="dot" style="background:${COLORS[a.source]}"></span>${esc(a.title)}</div>`).join("")}
-    </div>`;
+    const isSel = k === selected;
+    const shown = list.slice(0, view === "month" ? 3 : 8);
+    const label = `${jpDate(d)}${k === todayKey ? "（今日）" : ""} ${list.length}件`;
+    html += `<td><button class="day ${other ? "other" : ""} ${k === todayKey ? "today" : ""}" data-k="${k}"
+        aria-pressed="${isSel}" aria-label="${label}" tabindex="${isSel ? 0 : -1}">
+      <span class="num"><span>${d.getDate()}${k === todayKey ? '<span class="today-mark">今日</span>' : ""}</span>
+        <span class="count">${list.length ? list.length + "件" : ""}</span></span>
+      ${list.length ? `<span class="heat" style="width:${Math.max(8, list.length / max * 100)}%;opacity:${0.3 + 0.7 * list.length / max}"></span>` : ""}
+      ${shown.map(a => `<span class="mini"><span class="dot" style="background:${META[a.source].color}"></span><span>${page === "blog" ? a.dayRank + "位 " : ""}${esc(a.title)}</span></span>`).join("")}
+    </button></td>`;
+    if (i % 7 === 6) html += "</tr>";
   }
-  cal.innerHTML = html;
-  cal.querySelectorAll(".day").forEach(el => el.onclick = () => { selected = el.dataset.k; render(); });
+  $("cal-body").innerHTML = html;
+  $("cal-body").querySelectorAll(".day").forEach(b => {
+    b.onclick = () => { selected = b.dataset.k; render(true); };
+    b.onkeydown = onDayKey;
+  });
+  // 選択中の日が表示範囲にないときは、最初の日をTabで選べるようにする
+  if (!$("cal-body").querySelector('[tabindex="0"]')) $("cal-body").querySelector(".day").tabIndex = 0;
+  if (focusSelected) $("cal-body").querySelector(`[data-k="${selected}"]`)?.focus();
   renderList(days, max);
+  renderSummary(days, start, n);
 }
 
+// 矢印キーで日付を移動（←→で1日、↑↓で1週間）
+function onDayKey(e) {
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const d = parseKey(e.currentTarget.dataset.k); d.setDate(d.getDate() + step);
+  selected = key(d);
+  if (view === "month" && (d.getMonth() !== cursor.getMonth() || d.getFullYear() !== cursor.getFullYear())) cursor = new Date(d.getFullYear(), d.getMonth(), 1);
+  if (view === "week") cursor = new Date(d);
+  render(true);
+}
+
+// ---------- 選んだ日の記事一覧 ----------
 function renderList(days, max) {
-  const [y, m, d] = selected.split("-").map(Number);
-  const dt = new Date(y, m - 1, d);
+  const d = parseKey(selected);
   const list = days[selected] || [];
-  document.getElementById("dayTitle").textContent = `${m}月${d}日(${DOW[dt.getDay()]}) の記事 ${list.length}件`;
-  document.getElementById("list").innerHTML = list.length
-    ? list.map(a => `<li><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a>
-        <div class="meta"><span class="dot" style="background:${COLORS[a.source]}"></span> ${esc(a.source)} · ${a.date.slice(11, 16)}</div></li>`).join("")
-    : `<li class="empty">この日の記事はありません。${ARTICLES.length ? "" : "まず python3 fetch.py を実行してください。"}</li>`;
-  updateBit(list.length, max);
+  $("day-title").textContent = page === "news" ? `${jpDate(d)}のニュース ${list.length}件` : `${jpDate(d)}の人気記事 ${list.length}件`;
+  $("list").innerHTML = list.length
+    ? list.map(a => `<li>${page === "blog" ? `<span class="rank">${a.dayRank}位</span>` : ""}<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}<span class="ext" aria-hidden="true">↗</span><span class="sr-only">（外部サイト・新しいタブで開きます）</span></a>
+        <p class="meta"><span class="dot" style="background:${META[a.source].color}" aria-hidden="true"></span><span>${esc(a.source)}</span><span>${a.date.slice(11, 16)}</span>${page === "blog" ? tagsOf(a).map(t => `<span class="tag">${esc(t)}</span>`).join("") : ""}</p>${dupHtml(a)}</li>`).join("")
+    : `<li>この日の記事はありません。${pageArticles().length ? "" : "まず python3 fetch.py を実行してください。"}</li>`;
+  page === "news" ? newsBit(list.length, max) : blogBit(list.length);
+  renderWeekly(days);
 }
 
-function updateBit(n, max) {
-  const level = n ? Math.min(1, n / max) : 0;   // 0〜1：その月で一番多い日を1とする
+// 同じニュースを報じたほかのサイト
+function dupHtml(a) {
+  const ds = (a.dups || []).filter(d => enabledSources.has(d.source));
+  if (!ds.length) return "";
+  return `<details class="dups"><summary>ほか${ds.length}サイトでも報道（${ds.map(d => esc(d.source)).join("、")}）</summary><ul>` +
+    ds.map(d => `<li><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}<span class="ext" aria-hidden="true">↗</span><span class="sr-only">（外部サイト・新しいタブで開きます）</span></a>（${esc(d.source)}）</li>`).join("") + `</ul></details>`;
+}
+
+// ---------- 週・月のまとめ（表示中の期間）----------
+function renderSummary(days, start, n) {
+  const items = [], perDay = [];
+  for (let i = 0; i < n; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    if (view === "month" && d.getMonth() !== cursor.getMonth()) continue;
+    if (d > new Date()) continue;   // 未来の日は平均に入れない
+    const l = days[key(d)] || [];
+    items.push(...l); perDay.push([d, l.length]);
+  }
+  const what = page === "news" ? "ニュース" : "技術ブログ";
+  $("sum-title").textContent = `${view === "month" ? "今月" : "この週"}のまとめ（${what}）`;
+  if (!items.length || !perDay.length) { $("sum-body").innerHTML = `<p>この期間の記事はまだありません。</p>`; return; }
+  const top = perDay.reduce((a, b) => b[1] > a[1] ? b : a);
+  const dupStories = page === "news" ? items.filter(a => (a.dups || []).length).length : 0;
+  const counts = {};
+  items.forEach(a => tagsOf(a).forEach(t => counts[t] = (counts[t] || 0) + 1));
+  const themes = Object.keys(page === "news" ? NEWS_TAGS : BLOG_TAGS).map(t => [t, counts[t] || 0]).sort((a, b) => b[1] - a[1]);
+  const maxT = Math.max(1, ...themes.map(t => t[1]));
+  const bySrc = {}; items.forEach(a => bySrc[a.source] = (bySrc[a.source] || 0) + 1);
+  const srcTop = Object.entries(bySrc).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  $("sum-body").innerHTML =
+    `<p>合計 <strong>${items.length}件</strong>（1日平均 ${(items.length / perDay.length).toFixed(1)}件）。いちばん多かった日は ${top[0].getMonth() + 1}月${top[0].getDate()}日（${DOW[top[0].getDay()]}）の${top[1]}件です。` +
+    (dupStories ? `複数のサイトが報じた大きなニュースは${dupStories}件ありました。` : "") + `</p>` +
+    `<p class="meta">配信元の上位：${srcTop.map(([s, c]) => `${esc(s)} ${c}件`).join("、")}</p>` +
+    `<ul class="bars" aria-label="テーマ別の件数">` + themes.map(([t, c]) =>
+      `<li><span>${esc(t)}</span><span class="bar" style="width:${c / maxT * 100}%" aria-hidden="true"></span><span class="n">${c}件</span></li>`).join("") + `</ul>`;
+}
+
+// 技術ブログ：選んだ日を含む週（日〜土）の人気トップ5
+function renderWeekly(days) {
+  const box = $("weekly");
+  if (page !== "blog") { box.hidden = true; return; }
+  const s = parseKey(selected); s.setDate(s.getDate() - s.getDay());
+  const e = new Date(s); e.setDate(s.getDate() + 6);
+  const week = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(s); d.setDate(s.getDate() + i); week.push(...(days[key(d)] || [])); }
+  week.sort((x, y) => (x.rank ?? 999) - (y.rank ?? 999) || y.date.localeCompare(x.date));
+  box.hidden = false;
+  $("weekly-title").textContent = `今週のランキング（${s.getMonth() + 1}月${s.getDate()}日〜${e.getMonth() + 1}月${e.getDate()}日）`;
+  $("weekly-list").innerHTML = week.length ? week.slice(0, 5).map(a => `<li><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}<span class="ext" aria-hidden="true">↗</span><span class="sr-only">（外部サイト・新しいタブで開きます）</span></a>
+      <p class="meta"><span>${esc(a.source)}</span><span>${a.date.slice(5, 10).replace("-", "/")}</span></p></li>`).join("")
+    : "<li>この週の記事はありません。</li>";
+}
+
+// ---------- ビットくん ----------
+function glow(level, on) {
   const svg = document.querySelector("#bit svg");
   svg.querySelector(".glow").setAttribute("opacity", (level * 0.55).toFixed(2));
-  svg.style.filter = n ? `drop-shadow(0 0 ${4 + level * 14}px rgba(255,212,59,${0.3 + level * 0.6}))` : "grayscale(.6)";
-  document.getElementById("bitLamp").setAttribute("fill", n ? "#ffd43b" : "#adb5bd");
-  const say = !ARTICLES.length ? "まだデータがないよ…。fetch.py を動かしてね！"
-    : n === 0 ? "この日はニュースなし。省エネモード中…zzz"
+  svg.style.filter = on ? `drop-shadow(0 0 ${4 + level * 14}px rgba(255,212,61,${0.3 + level * 0.6}))` : "grayscale(.6)";
+  $("bit-lamp").setAttribute("fill", on ? "#FFD43D" : "#B4B4B4");
+}
+function newsBit(n, max) {
+  const level = n ? Math.min(1, n / max) : 0;   // 表示中の期間で一番多い日を1とする
+  glow(level, n > 0);
+  $("bit-says").textContent = !pageArticles().length ? "まだデータがないよ。fetch.py を動かしてね。"
+    : n === 0 ? "この日はニュースがないよ。省エネモード中…"
     : level >= 0.8 ? `${n}件！ビッグニュースの日かも。ピカピカ全開だよ！`
-    : level >= 0.4 ? `${n}件あるよ。けっこうにぎやかな日だね！`
+    : level >= 0.4 ? `${n}件あるよ。けっこうにぎやかな日だね。`
     : `${n}件。のんびりした日だったみたい。`;
-  document.getElementById("bitSays").textContent = say;
+}
+function blogBit(n) {
+  const pick = pageArticles().filter(a => a.rank === 1).sort((x, y) => y.date.localeCompare(x.date))[0];
+  glow(pick ? 0.6 : 0, !!pick);
+  $("bit-says").innerHTML = pick
+    ? `今日のおすすめはこれ！<br><a href="${esc(pick.url)}" target="_blank" rel="noopener">${esc(pick.title)}<span class="ext" aria-hidden="true">↗</span><span class="sr-only">（外部サイト・新しいタブで開きます）</span></a><br><span class="meta">${esc(pick.source)}で今いちばん人気の記事だよ。</span>`
+    : "まだブログ記事がないよ。fetch.py を動かしてね。";
 }
 
+// ---------- 操作 ----------
 function move(step) {
   if (view === "month") cursor = new Date(cursor.getFullYear(), cursor.getMonth() + step, 1);
   else cursor.setDate(cursor.getDate() + 7 * step);
   render();
 }
-document.getElementById("prev").onclick = () => move(-1);
-document.getElementById("next").onclick = () => move(1);
-document.getElementById("today").onclick = () => { cursor = new Date(); selected = key(cursor); render(); };
 function setView(v) {
   view = v;
-  document.getElementById("vMonth").classList.toggle("on", v === "month");
-  document.getElementById("vWeek").classList.toggle("on", v === "week");
-  const [y, m, d] = selected.split("-").map(Number); cursor = new Date(y, m - 1, d);
+  $("v-month").setAttribute("aria-pressed", v === "month");
+  $("v-week").setAttribute("aria-pressed", v === "week");
+  cursor = parseKey(selected);
   render();
 }
-document.getElementById("vMonth").onclick = () => setView("month");
-document.getElementById("vWeek").onclick = () => setView("week");
-document.getElementById("updated").textContent = window.UPDATED_AT ? `最終取得: ${window.UPDATED_AT.replace("T", " ").slice(0, 16)}` : "未取得";
-renderSources();
+function setPage(p) {
+  page = p;
+  // 切り替え先のページにないテーマを選んでいたら解除
+  if (topic && topic.kind === "tag" && !(topic.v in (p === "news" ? NEWS_TAGS : BLOG_TAGS))) topic = null;
+  ["news", "blog"].forEach(x => {
+    $("tab-" + x).setAttribute("aria-selected", x === p);
+    $("tab-" + x).tabIndex = x === p ? 0 : -1;
+  });
+  renderFilters();
+  render();
+}
+$("q").oninput = () => { query = $("q").value.trim(); render(); };
+$("save-q").onclick = () => {
+  const w = $("q").value.trim();
+  if (!w) { $("q").focus(); return; }
+  if (!myGenres.includes(w)) { myGenres.push(w); saveMy(); }
+  topic = { kind: "word", v: w };
+  $("q").value = ""; query = "";
+  renderTopics(); render();
+};
+$("prev").onclick = () => move(-1);
+$("next").onclick = () => move(1);
+$("today").onclick = () => { cursor = new Date(); selected = key(cursor); render(true); };
+$("v-month").onclick = () => setView("month");
+$("v-week").onclick = () => setView("week");
+$("tab-news").onclick = () => setPage("news");
+$("tab-blog").onclick = () => setPage("blog");
+document.querySelector('[role="tablist"]').onkeydown = e => {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  const next = page === "news" ? "blog" : "news";
+  setPage(next); $("tab-" + next).focus();
+};
+$("updated").textContent = window.UPDATED_AT
+  ? `最終取得：${jpDate(new Date(window.UPDATED_AT))} ${window.UPDATED_AT.slice(11, 16)}`
+  : "まだ記事を取得していません";
+
+renderFilters();
 render();
 </script>
 </body>
