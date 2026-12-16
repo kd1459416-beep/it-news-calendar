@@ -1,6 +1,11 @@
 // サイト全体にパスワードをかける（Cloudflare Pages Functions）
 // ユーザー名とパスワードは Cloudflare に保存した SITE_USER / SITE_PASSWORD を使う
+// アイコンとマスコットの画像、ホーム画面用の設定ファイルだけは、パスワードなしで読めるようにする
+// （スマホがホーム画面のアイコンを取りに来るとき、パスワードを送ってくれないことがあるため。記事データは含まない）
+const PUBLIC_PATHS = /^\/(assets\/[\w.-]+\.png|manifest\.webmanifest)$/;
+
 export async function onRequest({ request, env, next }) {
+  if (PUBLIC_PATHS.test(new URL(request.url).pathname)) return next();
   const expected = "Basic " + btoa(unescape(encodeURIComponent(`${env.SITE_USER}:${env.SITE_PASSWORD}`)));
   const given = request.headers.get("Authorization") || "";
   if (!env.SITE_USER || !env.SITE_PASSWORD || !safeEqual(given, expected)) {

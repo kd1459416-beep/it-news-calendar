@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ITニュースカレンダー</title>
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="ITニュース">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1E1F24" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
 <!--
   デザイン方針（デジタル庁「ウェブサイトガイドライン」・環境省「ウェブサイト作成ガイドライン」を参考）
   - 見出し・表・ボタンなど意味に合ったHTMLで組み、WAI-ARIAで状態（選択中など）を伝える
@@ -13,6 +20,7 @@
   - スマホ〜PCまで1つのページで対応（レスポンシブ）
   - 外部サイトへのリンクはその旨を表示
   - 動きを減らす設定の人にはアニメーションを止める
+  - 端末がダークモードのときは暗い配色にする（暗い配色でもコントラスト比 4.5:1 以上）
 -->
 <style>
   :root {
@@ -26,6 +34,32 @@
     --card: #FFFFFF;
     --today: #FFF4C7;
     --focus: #FFD43D;
+    --on-primary: #FFFFFF;   /* 青いボタンの上の文字 */
+    --th-bg: #F1F1F4;
+    --other-bg: #F4F4F6;     /* 表示中の月以外の日 */
+    --sun: #B91C1C;
+    --rank: #9A3412;
+    --bubble: #F1F1F4;
+  }
+  /* ダークモード（端末の設定に合わせて自動で切り替え）。文字と背景のコントラスト比は 4.5:1 以上 */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --primary: #8AB4F8;
+      --primary-bg: #24324D;
+      --text: #ECECEE;
+      --muted: #B4B4BA;
+      --line: #7C7C84;
+      --line-light: #3A3B42;
+      --bg: #121316;
+      --card: #1E1F24;
+      --today: #3B3314;
+      --on-primary: #0B0D12;
+      --th-bg: #282930;
+      --other-bg: #17181B;
+      --sun: #FF9C9C;
+      --rank: #FDBA74;
+      --bubble: #2C2D34;
+    }
   }
   * { box-sizing: border-box; }
   html { font-size: 100%; }
@@ -56,7 +90,7 @@
   .btn { border: 1px solid var(--line); background: var(--card); border-radius: .375rem; padding: .375rem .875rem;
          min-height: 2.75rem; min-width: 2.75rem; cursor: pointer; }
   .btn:hover { background: var(--primary-bg); }
-  .btn[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 
   .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .75rem 1.25rem; }
   .period { font-size: 1.25rem; margin: 0 .5rem; min-width: 10em; text-align: center; }
@@ -83,19 +117,19 @@
   @media (max-width: 64em) { main { grid-template-columns: 1fr; } }
 
   table.cal { width: 100%; table-layout: fixed; border-collapse: collapse; background: var(--card); }
-  .cal th { font-size: .875rem; font-weight: 700; padding: .375rem 0; background: #F1F1F4; border: 1px solid var(--line-light); }
-  .cal th.sun { color: #B91C1C; } .cal th.sat { color: var(--primary); }
+  .cal th { font-size: .875rem; font-weight: 700; padding: .375rem 0; background: var(--th-bg); border: 1px solid var(--line-light); }
+  .cal th.sun { color: var(--sun); } .cal th.sat { color: var(--primary); }
   .cal td { border: 1px solid var(--line-light); padding: 0; vertical-align: top; height: 7rem; }
   .week .cal td { height: 26rem; }
   /* 日付はどのマスでも左上に固定（ボタンの中身が縦中央に寄らないよう flex で上詰め） */
   .day { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; width: 100%; height: 100%; text-align: left; background: none; border: 0; padding: .375rem; cursor: pointer; overflow: hidden; }
   .day:hover { background: var(--primary-bg); }
-  .day.other { background: #F4F4F6; color: var(--muted); }
+  .day.other { background: var(--other-bg); color: var(--muted); }
   .day.today { background: var(--today); }
   .day[aria-pressed="true"] { box-shadow: inset 0 0 0 .1875rem var(--primary); }
   .num { flex: none; display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; }
   .count { font-size: .8125rem; color: var(--muted); font-weight: 400; }
-  .today-mark { font-size: .75rem; background: var(--text); color: #fff; border-radius: .25rem; padding: 0 .25rem; margin-left: .25rem; }
+  .today-mark { font-size: .75rem; background: var(--text); color: var(--card); border-radius: .25rem; padding: 0 .25rem; margin-left: .25rem; }
   .heat { flex: none; display: block; height: .3125rem; border-radius: .25rem; background: var(--primary); margin: .25rem 0; }
   .mini { flex: none; font-size: .75rem; line-height: 1.4; margin-top: .25rem; display: flex; gap: .25rem; align-items: baseline; }
   .mini span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -133,7 +167,7 @@
   .list { list-style: none; margin: 0; padding: 0; }
   .list li { padding: .625rem 0; border-bottom: 1px solid var(--line-light); }
   .meta { font-size: .8125rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: center; margin: .125rem 0 0; }
-  .rank { font-weight: 700; color: #9A3412; margin-right: .25rem; }
+  .rank { font-weight: 700; color: var(--rank); margin-right: .25rem; }
   .tag { background: var(--primary-bg); color: var(--primary); border-radius: .25rem; padding: 0 .375rem; font-size: .75rem; }
   .summary { background: var(--card); border: 1px solid var(--line-light); border-radius: .5rem; padding: .75rem 1rem; margin-bottom: .75rem; }
   .summary h3 { font-size: 1rem; margin: 0 0 .25rem; }
@@ -156,15 +190,16 @@
   .ext { font-size: .8em; margin-left: .125rem; }
 
   #bit { display: flex; gap: .75rem; align-items: center; padding-bottom: .75rem; margin-bottom: .75rem; border-bottom: 1px solid var(--line-light); }
-  #bit svg { width: 5rem; height: 5.75rem; flex: none; transition: filter .4s; animation: bob 2.4s ease-in-out infinite; }
-  #bit .glow { transition: opacity .4s; }
-  #bit text { font-family: Menlo, monospace; font-size: 7px; fill: #fff; }
+  #bit img { width: 5.5rem; height: 5.5rem; flex: none; transition: filter .4s; animation: bob 2.4s ease-in-out infinite; }
   @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.25rem); } }
-  @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
-  #bit .eye { transform-box: fill-box; transform-origin: center; animation: blink 4s infinite; }
-  .bubble { position: relative; background: #F1F1F4; border-radius: .625rem; padding: .5rem .75rem; font-size: .875rem; margin: 0; }
-  .bubble::before { content: ""; position: absolute; left: -.375rem; top: 1rem; border: .375rem solid transparent; border-left: 0; border-right-color: #F1F1F4; }
-  @media (prefers-reduced-motion: reduce) { #bit svg, #bit .eye { animation: none; } * { transition: none !important; } }
+  .bubble { position: relative; background: var(--bubble); border-radius: .625rem; padding: .5rem .75rem; font-size: .875rem; margin: 0; }
+  .bubble::before { content: ""; position: absolute; left: -.375rem; top: 1rem; border: .375rem solid transparent; border-left: 0; border-right-color: var(--bubble); }
+  @media (prefers-reduced-motion: reduce) { #bit img { animation: none; } * { transition: none !important; } }
+
+  .results { margin: 0 0 1rem; padding: 0 0 .75rem; border-bottom: 2px solid var(--line-light); }
+  .results h2 { margin-bottom: .25rem; }
+  .results .list { max-height: 28rem; overflow: auto; }
+  .date-link { border: 0; background: none; padding: 0; color: var(--primary); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; font-size: inherit; }
 
   footer { padding: 1rem 1.25rem 2rem; color: var(--muted); font-size: .8125rem; }
 </style>
@@ -207,7 +242,7 @@
     <input type="search" id="q" placeholder="例：生成AI、Rust、量子" aria-describedby="q-hint">
     <button class="btn" id="save-q">マイジャンルに保存</button>
   </div>
-  <p class="hint" id="q-hint">入力した言葉がタイトルに入っている記事だけを表示します。保存すると「マイジャンル」ボタンとして次回も使えます（このブラウザに保存）。</p>
+  <p class="hint" id="q-hint">入力した言葉がタイトルに入っている記事だけを表示し、すべての日付から探した結果も一覧に出します。保存すると「マイジャンル」ボタンとして次回も使えます（このブラウザに保存）。</p>
   <details><summary>配信元を細かく選ぶ</summary><div class="checks" id="sources"></div></details>
 </fieldset>
 </details>
@@ -231,23 +266,14 @@
 
   <aside aria-labelledby="day-title">
     <div id="bit">
-      <svg viewBox="0 0 84 96" role="img" aria-label="ビットくん（0と1でできたロボット）">
-        <circle class="glow" cx="42" cy="52" r="40" fill="#FFD43D" opacity="0"/>
-        <line x1="42" y1="6" x2="42" y2="16" stroke="#595959" stroke-width="2"/>
-        <circle id="bit-lamp" cx="42" cy="6" r="4" fill="#FFD43D"/>
-        <rect x="18" y="16" width="48" height="34" rx="9" fill="#0017C1"/>
-        <rect x="24" y="22" width="36" height="20" rx="5" fill="#00084A"/>
-        <rect class="eye" x="31" y="27" width="6" height="9" rx="2" fill="#8CE99A"/>
-        <rect class="eye" x="47" y="27" width="6" height="9" rx="2" fill="#8CE99A"/>
-        <rect x="22" y="53" width="40" height="30" rx="6" fill="#0031D8"/>
-        <text x="27" y="62">0101</text><text x="27" y="70">1100</text><text x="27" y="78">0011</text>
-        <rect x="10" y="58" width="9" height="16" rx="4" fill="#0017C1"/>
-        <rect x="65" y="58" width="9" height="16" rx="4" fill="#0017C1"/>
-        <rect x="27" y="84" width="10" height="8" rx="3" fill="#595959"/>
-        <rect x="47" y="84" width="10" height="8" rx="3" fill="#595959"/>
-      </svg>
+      <img src="assets/mascot.png" alt="ビットくん（ヘッドホンとマイクをつけたツバメのレポーター）" width="88" height="88">
       <p class="bubble" id="bit-says" aria-live="polite"></p>
     </div>
+    <section class="results" id="results" aria-labelledby="results-title" hidden>
+      <h2 id="results-title"></h2>
+      <p class="meta">すべての日付から探した結果です（新しい順）。日付を押すとカレンダーのその日へ移動します。</p>
+      <ul class="list" id="results-list"></ul>
+    </section>
     <h2 id="day-title"></h2>
     <ul class="list" id="list"></ul>
     <section class="weekly" id="weekly" aria-labelledby="weekly-title" hidden>
@@ -504,6 +530,28 @@ function render(focusSelected = false) {
   if (focusSelected) $("cal-body").querySelector(`[data-k="${selected}"]`)?.focus();
   renderList(days, max);
   renderSummary(days, start, n);
+  renderResults();
+}
+
+// ---------- キーワード検索（すべての日付から）----------
+const RESULT_LIMIT = 100;
+function renderResults() {
+  const box = $("results");
+  if (!query) { box.hidden = true; return; }
+  const hits = pageArticles()
+    .filter(a => enabledSources.has(a.source) && matchesTopic(a))
+    .filter(a => !(a.dupOf && enabledSources.has(a.dupOf.source) && matchesTopic(a.dupOf)))
+    .sort((x, y) => y.date.localeCompare(x.date));
+  box.hidden = false;
+  $("results-title").textContent = `「${query}」の検索結果 ${hits.length}件`;
+  $("results-list").innerHTML = hits.length
+    ? hits.slice(0, RESULT_LIMIT).map(a => `<li><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}<span class="ext" aria-hidden="true">↗</span><span class="sr-only">（外部サイト・新しいタブで開きます）</span></a>
+        <p class="meta"><button class="date-link" data-go="${a.date.slice(0, 10)}" aria-label="${jpDate(parseKey(a.date.slice(0, 10)))}をカレンダーで見る">${jpDate(parseKey(a.date.slice(0, 10)))}</button><span class="dot" style="background:${META[a.source].color}" aria-hidden="true"></span><span>${esc(a.source)}</span></p></li>`).join("")
+      + (hits.length > RESULT_LIMIT ? `<li class="meta">新しい${RESULT_LIMIT}件まで表示しています。言葉を足して絞り込んでください。</li>` : "")
+    : "<li>見つかりませんでした。別の言葉で試してみてください。</li>";
+  $("results-list").querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
+    selected = b.dataset.go; cursor = parseKey(selected); render(true);
+  });
 }
 
 // 矢印キーで日付を移動（←→で1日、↑↓で1週間）
@@ -604,17 +652,17 @@ function renderWeekly(days) {
 
 // ---------- ビットくん ----------
 function glow(level, on) {
-  const svg = document.querySelector("#bit svg");
-  svg.querySelector(".glow").setAttribute("opacity", (level * 0.55).toFixed(2));
-  svg.style.filter = on ? `drop-shadow(0 0 ${4 + level * 14}px rgba(255,212,61,${0.3 + level * 0.6}))` : "grayscale(.6)";
-  $("bit-lamp").setAttribute("fill", on ? "#FFD43D" : "#B4B4B4");
+  // 記事が多い日ほど、まわりが黄色く光る。記事がない日は少し色が薄くなる（おやすみ中）
+  $("bit").querySelector("img").style.filter = on
+    ? `drop-shadow(0 0 ${3 + level * 12}px rgba(255,212,61,${0.35 + level * 0.6}))`
+    : "grayscale(.6) opacity(.8)";
 }
 function newsBit(n, max) {
   const level = n ? Math.min(1, n / max) : 0;   // 表示中の期間で一番多い日を1とする
   glow(level, n > 0);
   $("bit-says").textContent = !pageArticles().length ? "まだデータがないよ。fetch.py を動かしてね。"
-    : n === 0 ? "この日はニュースがないよ。省エネモード中…"
-    : level >= 0.8 ? `${n}件！ビッグニュースの日かも。ピカピカ全開だよ！`
+    : n === 0 ? "この日はニュースがないよ。羽を休めて充電中…"
+    : level >= 0.8 ? `${n}件！ビッグニュースの日かも。取材でおおいそがし！`
     : level >= 0.4 ? `${n}件あるよ。けっこうにぎやかな日だね。`
     : `${n}件。のんびりした日だったみたい。`;
 }

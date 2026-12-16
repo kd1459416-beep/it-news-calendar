@@ -4,14 +4,32 @@ name: update-site
 on:
   schedule:
     - cron: "15 */3 * * *"   # 3時間ごと（UTC）
+  push:                       # 画面やプログラムを変えて push したら、すぐサイトに反映する
+    branches: [main]
+    paths:
+      - index.html
+      - fetch.py
+      - feeds.json
+      - manifest.webmanifest
+      - assets/**
+      - functions/**
+      - .github/workflows/update.yml
   workflow_dispatch:          # GitHubの画面から手動でも実行できる
     inputs:
       first_run:
         description: "初回（まだサイトがない）ときだけ true にする"
         type: boolean
         default: false
+      restore_run_id:
+        description: "バックアップから戻すときだけ、戻したい実行の番号（run ID）を入れる"
+        type: string
+        default: ""
 
 concurrency: update-site
+
+permissions:
+  contents: read
+  actions: read     # バックアップ（ほかの実行で保存したもの）を読み込むため
 
 env:
   # Cloudflare Pages のプロジェクト名（URLは https://<この名前>.pages.dev）
@@ -24,6 +42,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: バックアップを読み込む（戻すときだけ）
+        if: ${{ inputs.restore_run_id != '' && inputs.restore_run_id != null }}
+        uses: actions/download-artifact@v4
+        with:
+          name: articles-backup
+          path: backup
+          run-id: ${{ inputs.restore_run_id }}
+          github-token: ${{ github.token }}
+
       # 前回までに集めた記事をサイトから取ってくる（記事データはGitHubには保存しない）
       - name: 前回までの記事を取得
         env:
@@ -31,23 +58,56 @@ jobs:
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
         run: |
           mkdir -p data
-          code=$(curl -s -o data/articles.json -w '%{http_code}' -u "$SITE_USER:$SITE_PASSWORD" "https://$PROJECT.pages.dev/data/articles.json" || echo 000)
-          if [ "$code" = "200" ]; then
-            python3 -c "import json; d = json.load(open('data/articles.json')); assert isinstance(d, list)" || { echo "前回のデータが壊れているので中止します"; exit 1; }
-            echo "前回のデータを引き継ぎます"
-          elif [ "${{ inputs.first_run }}" = "true" ]; then
-            echo "初回なので空の状態から始めます"; rm -f data/articles.json
+          if [ -f backup/articles.json.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in backup/articles.json.enc -out data/articles.json -pass env:SITE_PASSWORD \
+              || { echo "バックアップを開けませんでした（パスワードが変わった？）"; exit 1; }
+            python3 -c "import json; d = json.load(open('data/articles.json')); assert isinstance(d, list)" || { echo "バックアップが壊れているので中止します"; exit 1; }
+            echo "バックアップから戻します"
           else
-            echo "前回のデータを取得できませんでした（HTTP $code）。データが消えないように中止します"; exit 1
+            code=$(curl -s -o data/articles.json -w '%{http_code}' -u "$SITE_USER:$SITE_PASSWORD" "https://$PROJECT.pages.dev/data/articles.json" || echo 000)
+            if [ "$code" = "200" ]; then
+              python3 -c "import json; d = json.load(open('data/articles.json')); assert isinstance(d, list)" || { echo "前回のデータが壊れているので中止します"; exit 1; }
+              echo "前回のデータを引き継ぎます"
+            elif [ "${{ inputs.first_run }}" = "true" ]; then
+              echo "初回なので空の状態から始めます"; rm -f data/articles.json
+            else
+              echo "前回のデータを取得できませんでした（HTTP $code）。データが消えないように中止します"; exit 1
+            fi
           fi
+          python3 -c "import json, os; print(len(json.load(open('data/articles.json'))) if os.path.exists('data/articles.json') else 0)" > before_count.txt
+          echo "これまでの記事：$(cat before_count.txt)件"
 
       - name: 記事を集める
         run: python3 fetch.py --force
 
+      # 記事が大きく減っていたら、何かがおかしいので公開しない（前のサイトとデータがそのまま残る）
+      - name: 記事が消えていないか確認
+        run: |
+          before=$(cat before_count.txt)
+          after=$(python3 -c "import json; print(len(json.load(open('data/articles.json'))))")
+          echo "記事の数：$before件 → $after件"
+          if [ "$before" -gt 0 ] && [ $((after * 2)) -lt "$before" ]; then
+            echo "記事が半分以下に減っています。データが消えないように、公開を中止します"; exit 1
+          fi
+
+      # 記事データをパスワード（SITE_PASSWORD）で暗号化して、GitHubに14日間保管する
+      # 暗号化しているので、パスワードを知らない人には中身は読めません
+      - name: 記事データをバックアップ
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          mkdir -p backup-out
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in data/articles.json -out backup-out/articles.json.enc -pass env:SITE_PASSWORD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: articles-backup
+          path: backup-out/articles.json.enc
+          retention-days: 14
+
       - name: 公開用フォルダを作る
         run: |
           mkdir -p site/data
-          cp index.html data.js site/
+          cp -r index.html data.js manifest.webmanifest assets site/
           cp data/articles.json site/data/
 
       - name: Cloudflare Pages に公開
