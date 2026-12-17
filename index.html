@@ -190,11 +190,11 @@
   .ext { font-size: .8em; margin-left: .125rem; }
 
   #bit { display: flex; gap: .75rem; align-items: center; padding-bottom: .75rem; margin-bottom: .75rem; border-bottom: 1px solid var(--line-light); }
-  #bit img { width: 5.5rem; height: 5.5rem; flex: none; transition: filter .4s; animation: bob 2.4s ease-in-out infinite; }
-  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.25rem); } }
+  #bit picture { flex: none; line-height: 0; }
+  #bit img { width: 5.5rem; height: 5.5rem; transition: filter .4s; }   /* はばたきは画像（アニメーションWebP）そのもの */
   .bubble { position: relative; background: var(--bubble); border-radius: .625rem; padding: .5rem .75rem; font-size: .875rem; margin: 0; }
   .bubble::before { content: ""; position: absolute; left: -.375rem; top: 1rem; border: .375rem solid transparent; border-left: 0; border-right-color: var(--bubble); }
-  @media (prefers-reduced-motion: reduce) { #bit img { animation: none; } * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
   .results { margin: 0 0 1rem; padding: 0 0 .75rem; border-bottom: 2px solid var(--line-light); }
   .results h2 { margin-bottom: .25rem; }
@@ -266,7 +266,10 @@
 
   <aside aria-labelledby="day-title">
     <div id="bit">
-      <img src="assets/mascot.png" alt="ビットくん（ヘッドホンとマイクをつけたツバメのレポーター）" width="88" height="88">
+      <picture>
+        <source srcset="assets/mascot-fly-still.png" media="(prefers-reduced-motion: reduce)">
+        <img src="assets/mascot-fly.webp" alt="ビットくん（空を飛ぶツバメ）" width="88" height="88">
+      </picture>
       <p class="bubble" id="bit-says" aria-live="polite"></p>
     </div>
     <section class="results" id="results" aria-labelledby="results-title" hidden>
